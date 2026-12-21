@@ -17,6 +17,7 @@
     "test:phase-c": "node scripts/test-phase-c.mjs",
     "test:reading-release": "node scripts/test-reading-release.mjs",
     "build:workers": "opennextjs-cloudflare build",
+    "verify:workers-bundle": "node scripts/verify-workers-bundle.mjs",
     "preview": "pnpm run build:workers && opennextjs-cloudflare preview",
     "preview:workers": "opennextjs-cloudflare preview",
     "deploy:workers": "opennextjs-cloudflare deploy -- --keep-vars",

@@ -7,6 +7,9 @@ from app.core.config import get_settings
 from app.db.models import Base
 from app.modules.listening import models as listening_models  # noqa: F401
 from app.modules.practice import models as practice_models  # noqa: F401
+from app.modules.practice import shared_review_models  # noqa: F401
+from app.modules.practice.ai_gateway import budget  # noqa: F401
+from app.modules.practice.ai_gateway import models as gateway_models  # noqa: F401
 from app.modules.reading import models as reading_models  # noqa: F401
 from app.modules.vocabulary_v1 import models as vocabulary_v1_models  # noqa: F401
 from app.modules.writing import models as writing_models  # noqa: F401
@@ -15,7 +18,7 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
-target_metadata = Base.metadata
+target_metadata = [Base.metadata, shared_review_models.SharedReviewBase.metadata]
 
 
 def run_migrations_offline() -> None:

@@ -1,3 +1,4 @@
+import {denyExplain} from '@/lib/ai/release-policy';
 import {getCloudflareContext} from '@opennextjs/cloudflare';
 import {proxyAlua} from '@/lib/api/proxy';
 import {ai,ProviderError} from '@/lib/ai/orchestrator';
@@ -9,6 +10,8 @@ const headers={'Cache-Control':'private, no-store',Vary:'Authorization','X-Conte
 const usage=new Map<string,{until:number;count:number;busy:boolean}>();
 const fail=(status:number)=>Response.json({error:{code:'reading_ai_unavailable'}},{status,headers});
 export async function POST(request:Request) {
+ try{const denied=denyExplain((await getCloudflareContext({async:true})).env as {AI_REVIEW_PROFILE?:string},'reading');if(denied)return denied;}catch{return fail(503);}
+
   const authorization=request.headers.get('authorization')??'';
   if(!/^Bearer \S{1,8192}$/.test(authorization))return fail(401);
   const ownOrigin=new URL(request.url);ownOrigin.host=request.headers.get('host')??ownOrigin.host;
@@ -26,7 +29,7 @@ export async function POST(request:Request) {
   try {
     const context=await response.json() as ReadingContext;
     if(typeof context.learner_id!=='string'||!context.fingerprint||!Array.isArray(context.blocks))return fail(502);
-    if(context.unavailable_reason){
+    if(context.is_correct||context.unavailable_reason){
       console.info('[reading-ai]',{task:'reading_review',outcome:'source_blocked'});
       return Response.json({review:unavailableReview,fingerprint:context.fingerprint,retryable:false},{headers});
     }

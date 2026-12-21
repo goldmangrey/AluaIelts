@@ -1,3 +1,4 @@
+import {denyExplain} from '../src/lib/ai/release-policy';
 import {resolve} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import {test,expect} from '@playwright/test';
@@ -45,7 +46,7 @@ function handler(failures=0,approved=false,raw:unknown=fixture.raw,sourceReason:
  const exports:{POST?:(r:Request)=>Promise<Response>}={};let authorized=true,contextCalls=0;const calls:string[]=[],modelMessages:string[]=[];
  const adapter=(name:string,index:number)=>async(_env:unknown,_model:string,input:{messages:{role:string;content:string}[]})=>{modelMessages.push(input.messages.find(m=>m.role==='user')!.content);calls.push(name);if(index<failures)throw new ProviderError(503,true);return output(raw);};
  const ai=createAI({log:()=>{},adapters:{groq:adapter('groq',0),cloudflare:adapter('cloudflare',1),gemini:adapter('gemini',2),openrouter:adapter('openrouter',3)}});
- new Function('require','exports',code)((name:string)=>name.includes('opennextjs')?{getCloudflareContext:async()=>({env:approved?{AI_EXTERNAL_TASKS:'reading_review'}:{}})}:name.includes('/proxy')?{proxyAlua:async()=>{contextCalls++;return Response.json({...sourceContext,unavailable_reason:sourceReason},{status:authorized?200:403});}}:name.includes('/orchestrator')?{ai,ProviderError}:name.includes('/contract')?{validateReadingReview,unavailableReview,readingDiagnostic,readingValidationDetail,allowedReadingCandidates}:name.includes('/prompt')?{readingPrompt}:{},exports);
+ new Function('require','exports',code)((name:string)=>name.includes('release-policy')?{denyExplain}:name.includes('opennextjs')?{getCloudflareContext:async()=>({env:approved?{AI_REVIEW_PROFILE:'LEGACY_COMPAT',AI_EXTERNAL_TASKS:'reading_review'}:{AI_REVIEW_PROFILE:'LEGACY_COMPAT'}})}:name.includes('/proxy')?{proxyAlua:async()=>{contextCalls++;return Response.json({...sourceContext,unavailable_reason:sourceReason},{status:authorized?200:403});}}:name.includes('/orchestrator')?{ai,ProviderError}:name.includes('/contract')?{validateReadingReview,unavailableReview,readingDiagnostic,readingValidationDetail,allowedReadingCandidates}:name.includes('/prompt')?{readingPrompt}:{},exports);
  const request=(patch={},token='Bearer synthetic.jwt.signature',origin='https://alua.test')=>exports.POST!(new Request('https://alua.test/api/reading/explain',{method:'POST',headers:{Authorization:token,Origin:origin},body:JSON.stringify({attempt_id:'11111111-2222-4333-8444-555555555555',question_id:'q1',...patch})}));
  return {request,calls,modelMessages,contextCalls:()=>contextCalls,deny:()=>{authorized=false;}};
 }
@@ -153,7 +154,8 @@ test('rejected concurrent worker requests cannot release another review lock',as
  const gate=new Promise<void>(r=>{release=r;}),begin=new Promise<void>(r=>{started=r;});
  const exports:{POST?:(request:Request)=>Promise<Response>}={};
  runInNewContext(code,{exports,Request,Response,Headers,URL,TextEncoder,TextDecoder,crypto:globalThis.crypto,console,require:(name:string)=>{
-  if(name.includes('cloudflare'))return {getCloudflareContext:async()=>({env:{}})};
+  if(name.includes('release-policy'))return {denyExplain};
+  if(name.includes('cloudflare'))return {getCloudflareContext:async()=>({env:{AI_REVIEW_PROFILE:'LEGACY_COMPAT'}})};
   if(name.includes('proxy'))return {proxyAlua:async()=>Response.json({learner_id:'qa-owner',fingerprint:'qa-inputs',blocks:[]})};
   if(name.includes('orchestrator'))return {ai:{generate:async()=>{calls++;started();await gate;return fixture.raw;}},ProviderError:class extends Error {}};
   if(name.includes('prompt'))return {readingPrompt:()=>''};

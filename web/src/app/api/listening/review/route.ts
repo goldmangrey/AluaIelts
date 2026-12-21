@@ -1,3 +1,4 @@
+import {AI_REVIEW_PROXY_TIMEOUT_MS} from '@/lib/api/deadlines';
 import {proxyAlua} from '@/lib/api/proxy';
 export const dynamic='force-dynamic';export const runtime='nodejs';
 export async function POST(request:Request){
@@ -13,5 +14,5 @@ export async function POST(request:Request){
   input=JSON.parse(raw);
   if(Object.keys(input).sort().join(',')!=='attempt_id,question_number'||!/^[-0-9a-f]{36}$/i.test(input.attempt_id)||!Number.isInteger(input.question_number)||input.question_number<1||input.question_number>40)throw Error();
  }catch{return Response.json({}, {status:400,headers});}
- return proxyAlua(new Request(request.url,{method:'POST',headers:{authorization},signal:request.signal}),['listening','attempts',input.attempt_id,'ai-review',String(input.question_number)],undefined,55_000);
+ return proxyAlua(new Request(request.url,{method:'POST',headers:{authorization},signal:request.signal}),['listening','attempts',input.attempt_id,'ai-review',String(input.question_number)],undefined,AI_REVIEW_PROXY_TIMEOUT_MS);
 }

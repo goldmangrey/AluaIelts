@@ -15,6 +15,7 @@ import httpx
 from app.core.config import get_settings
 from app.core.exceptions import AluaError, ConflictError, ExternalServiceError, NotFoundError
 from app.modules import private_ai_cache as cache
+from app.modules.practice.ai_gateway.policy import uses_gateway
 from app.modules.reading.catalog import CRITICAL_ISSUES, questions
 from app.modules.reading.evidence import candidates, public_candidates
 
@@ -40,6 +41,18 @@ def digest(value):
 
 
 def unavailable(reason):
+    if reason == "correct_answer_no_ai":
+        return {
+            "why_user_answer_wrong": "Ваш ответ правильный.",
+            "why_correct_answer_works": (
+                "Правильный ответ сохранён в результатах. "
+                "Новое объяснение ИИ для него не требуется."
+            ),
+            "ielts_tip": "Продолжайте разбор неверных и пропущенных ответов.",
+            "evidence_status": "unavailable",
+            "evidence": [],
+            "reason": reason,
+        }
     return {
         "why_user_answer_wrong": (
             "Не удалось надёжно подтвердить фрагмент текста для этого вопроса."
@@ -474,6 +487,8 @@ class ReadingAIReview:
                 "source_status": metadata["content_status"],
                 "unavailable_reason": reason,
             }
+            if saved["is_correct"] and context["unavailable_reason"] is None:
+                context["unavailable_reason"] = "correct_answer_no_ai"
             context["allowed_evidence_kinds"] = allowed_evidence_kinds(context)
             if len(context["candidates"]) > 160 or len(json.dumps(context).encode()) > 80_000:
                 context["unavailable_reason"] = "context_budget_exceeded"
@@ -483,6 +498,17 @@ class ReadingAIReview:
 
     def explain(self, uid, aid, qid, authorization):
         from app.modules.practice.reviews import saved_review
+        from app.modules.practice.shared_adapters import dispatch, enabled
+
+        if enabled(uid):
+            shared = dispatch(self, "reading", uid, aid, qid, authorization)
+            if shared is not None:
+                return shared
+
+        if uses_gateway():
+            from app.modules.practice.ai_gateway.personal import secure_review
+
+            return secure_review(self, "reading", uid, aid, qid, VERSION)
 
         return saved_review(
             self.service,
@@ -494,7 +520,7 @@ class ReadingAIReview:
             VERSION,
         )
 
-    def _generate(self, uid, aid, qid, authorization):
+    def _generate(self, uid, aid, qid, authorization, *, inference=None, cache_only=False):
         context = self.context(uid, aid, qid)
         root = Path(get_settings().reading_ai_cache_root)
         try:
@@ -515,7 +541,11 @@ class ReadingAIReview:
                     and isinstance(data["raw"], dict)
                     and data["raw"].get("evidence_status") == "found"
                 ):
-                    return validate(context, data["raw"])
+                    # Retirement blocks generation, not previously saved private explanations.
+                    historical = context
+                    if context["unavailable_reason"] == "correct_answer_no_ai":
+                        historical = {**context, "unavailable_reason": None}
+                    return validate(historical, data["raw"])
             except (OSError, ValueError, KeyError, TypeError):
                 pass
             return None
@@ -530,6 +560,17 @@ class ReadingAIReview:
                     "cached": True,
                     "source_status": context["source_status"],
                 }
+            if context["is_correct"]:
+                return {
+                    "question_id": qid,
+                    "fingerprint": context["fingerprint"],
+                    "review": unavailable("correct_answer_no_ai"),
+                    "cached": False,
+                    "retryable": False,
+                    "source_status": context["source_status"],
+                }
+            if cache_only and not context["unavailable_reason"]:
+                return None
             with allowance(uid):
                 if context["unavailable_reason"]:
                     _log.info("reading_ai category=source_blocked")
@@ -541,42 +582,12 @@ class ReadingAIReview:
                         "retryable": False,
                         "source_status": context["source_status"],
                     }
-                url = get_settings().reading_ai_worker_url
-                parsed = urlparse(url)
-                local = (
-                    get_settings().environment in {"local", "development"}
-                    and parsed.scheme == "http"
-                    and parsed.hostname in {"localhost", "127.0.0.1"}
-                )
-                if (
-                    parsed.username
-                    or parsed.password
-                    or parsed.query
-                    or parsed.fragment
-                    or parsed.path != "/api/reading/explain"
-                    or not (local or parsed.scheme == "https" and parsed.netloc == "alua.study")
-                ):
-                    raise ExternalServiceError(
-                        "Reading AI is unavailable.", "reading_ai_unavailable"
-                    )
                 try:
-                    # Streaming bounds the response; timeout covers body reads as well.
-                    with httpx.stream(
-                        "POST",
-                        url,
-                        headers={"Authorization": authorization},
-                        json={"attempt_id": aid, "question_id": qid},
-                        timeout=50,
-                        follow_redirects=False,
-                    ) as response:
-                        if response.status_code != 200:
-                            raise ValueError("provider")
-                        body = bytearray()
-                        for chunk in response.iter_bytes():
-                            body.extend(chunk)
-                            if len(body) > 20_000:
-                                raise ValueError("payload")
-                        data = json.loads(body)
+                    data = (
+                        inference(context)
+                        if inference is not None
+                        else self._legacy_infer(aid, qid, authorization)
+                    )
                     if data["fingerprint"] != context["fingerprint"]:
                         raise ValueError("snapshot_changed")
                     raw = data["review"]
@@ -612,3 +623,41 @@ class ReadingAIReview:
                         if k in {"provider", "model", "prompt_hash"}
                     },
                 }
+
+    def _legacy_infer(self, aid, qid, authorization):
+        if uses_gateway():
+            raise ExternalServiceError("Unsigned inference is disabled in secure mode.")
+        url = get_settings().reading_ai_worker_url
+        parsed = urlparse(url)
+        local = (
+            get_settings().environment in {"local", "development"}
+            and parsed.scheme == "http"
+            and parsed.hostname in {"localhost", "127.0.0.1"}
+        )
+        if (
+            parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+            or parsed.path != "/api/reading/explain"
+            or not (local or parsed.scheme == "https" and parsed.netloc == "alua.study")
+        ):
+            raise ExternalServiceError("Reading AI is unavailable.", "reading_ai_unavailable")
+        # Streaming bounds the response; timeout covers body reads as well.
+        with httpx.stream(
+            "POST",
+            url,
+            headers={"Authorization": authorization},
+            json={"attempt_id": aid, "question_id": qid},
+            timeout=50,
+            follow_redirects=False,
+        ) as response:
+            if response.status_code != 200:
+                raise ValueError("provider")
+            body = bytearray()
+            for chunk in response.iter_bytes():
+                body.extend(chunk)
+                if len(body) > 20_000:
+                    raise ValueError("payload")
+            data = json.loads(body)
+        return data

@@ -1,4 +1,5 @@
 "use client";
+import {AI_REVIEW_CLIENT_TIMEOUT_MS} from '@/lib/api/deadlines';
 import {AITypewriter} from "@/components/ai-typewriter";
 import {LuaMascot} from '@/components/lua-mascot';
 import {useCallback,useEffect,useRef,useState} from 'react';
@@ -31,7 +32,7 @@ export function useReadingAI(uid:string,attemptId:string,exam:Exam,current:strin
     if(saved.current.has(key)){update(qid,{questionId:qid,loading:false,data:saved.current.get(key),cached:true});return;}
     if(flights.current.has(key))return;
     const abort=new AbortController();flights.current.set(key,abort);update(qid,{questionId:qid,loading:true});
-    const timer=setTimeout(()=>abort.abort(),55_000);
+    const timer=setTimeout(()=>abort.abort(),AI_REVIEW_CLIENT_TIMEOUT_MS);
     try {
       const existing=await practiceApi(uid)(`/practice/reviews/reading/${attemptId}?question=${encodeURIComponent(qid)}`,abort.signal) as {response:unknown};
       if(existing.response){const data=parseReviewResponse(existing.response,qid,exam);saved.current.set(key,data);update(qid,{questionId:qid,loading:false,data,cached:true});return;}

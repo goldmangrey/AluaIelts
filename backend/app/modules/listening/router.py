@@ -129,3 +129,15 @@ def ai_review(
     from app.modules.listening.ai_review import AIReview
 
     return AIReview(service).explain(identity.uid, str(attempt_id), number, authorization)
+
+
+@router.get("/attempts/{attempt_id}/moments/{number}")
+def question_moment(
+    attempt_id: UUID,
+    number: Annotated[int, Path(ge=1, le=40)],
+    identity: Identity,
+    service: Service,
+):
+    from app.modules.listening.provenance import question_moment as lookup
+
+    return lookup(service, identity.uid, str(attempt_id), number)

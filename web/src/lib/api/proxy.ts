@@ -26,6 +26,8 @@ function failure(status: number, code: string) {
   return Response.json({ error: { code, message: "The Alua API request could not complete." } }, { status, headers: PRIVATE_HEADERS });
 }
 export async function proxyAlua(request: Request, segments: string[], configured = process.env.NEXT_PUBLIC_API_BASE_URL, timeout?: number): Promise<Response> {
+  // Browser generic proxy is never a service-to-service HMAC transport.
+  if (segments[0]?.toLowerCase() === "internal") return failure(403, "internal_route_forbidden");
   if (!configured) return failure(503, "api_not_configured");
   let base: URL;
   try {

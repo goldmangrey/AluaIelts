@@ -12,6 +12,7 @@ from app.modules.learning_quality.router import router as learning_quality_route
 from app.modules.listening.router import router as listening_router
 from app.modules.mastery.router import router as mastery_router
 from app.modules.partner.router import router as partner_router
+from app.modules.practice.ai_gateway.router import router as ai_gateway_router
 from app.modules.practice.router import router as practice_router
 from app.modules.progress.router import router as progress_router
 from app.modules.reading.router import router as reading_router
@@ -25,6 +26,7 @@ from app.modules.writing.router import router as writing_router
 from app.shared.schemas import HealthResponse
 
 api_router = APIRouter()
+api_router.include_router(ai_gateway_router)
 api_router.include_router(practice_router)
 api_router.include_router(writing_router)
 api_router.include_router(registration_router)

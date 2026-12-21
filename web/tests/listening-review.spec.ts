@@ -56,19 +56,19 @@ async function go(page:Page,n:number){await page.getByRole('button',{name:'Quest
 
 test('Review screenshots and viewport',async({page},info)=>{
  await load(page);
- if(baseline){await page.screenshot({path:`docs/listening-review-v2/before/${info.project.name}.png`,fullPage:true});return;}
+ if(baseline){await page.screenshot({path:`${process.env.ALUA_REVIEW_OUTPUT||'docs/listening-review-v2'}/before/${info.project.name}.png`,fullPage:true});return;}
  const source=page.getByRole('region',{name:'Listening source material',includeHidden:true});
  const questions=page.getByRole('region',{name:'Listening questions',exact:true});
  await sourceTab(page);await expect.poll(()=>source.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
  const original=fixtures.verified!.exam!.assets.find(a=>a.asset_id===fixtures.verified!.exam!.parts[0]!.supporting_assets[0])!;
  const rendered=source.locator(`[data-source-asset="${original.asset_id}"] img`).first();
  expect(await rendered.evaluate(async el=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await(await fetch((el as HTMLImageElement).src)).arrayBuffer()))).map(n=>n.toString(16).padStart(2,'0')).join(''))).toBe(original.asset_id.slice(6));
- await page.screenshot({path:`docs/listening-review-v2/after/${info.project.name}-source.png`});
+ await page.screenshot({path:`${process.env.ALUA_REVIEW_OUTPUT||'docs/listening-review-v2'}/after/${info.project.name}-source.png`});
  await source.getByRole('button',{name:'Enlarge source image'}).first().click();await expect(page.getByRole('button',{name:'Close image'})).toBeVisible();await page.keyboard.press('Escape');
  await questionsTab(page);await expect(questions).toBeVisible();
  await expect(page.locator('#question-1')).toHaveAttribute('data-review-status','correct');await expect(page.locator('#question-2')).toHaveAttribute('data-review-status','incorrect');await expect(page.locator('#question-3')).toHaveAttribute('data-review-status','unanswered');
  await expect(page.locator('#question-2')).toContainText('furniture');
- await page.screenshot({path:`docs/listening-review-v2/after/${info.project.name}-questions.png`});
+ await page.screenshot({path:`${process.env.ALUA_REVIEW_OUTPUT||'docs/listening-review-v2'}/after/${info.project.name}-questions.png`});
  expect(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await expect(page.locator('main footer')).toHaveCount(0);const panel=(await questions.boundingBox())!;expect(panel.y+panel.height).toBeLessThanOrEqual(page.viewportSize()!.height+1);
 });
@@ -102,7 +102,7 @@ test('Verified navigation, filters, divider, scroll and read-only playback',asyn
  await page.getByRole('button',{name:'Question navigator',exact:true}).click();
  const grid=page.getByRole('navigation',{name:'Questions',exact:true});await expect(grid.getByRole('button')).toHaveCount(40);
  for(const [n,status] of [[1,'correct'],[2,'incorrect'],[3,'unanswered']] as const)await expect(grid.getByRole('button',{name:`Go to question ${n}`,exact:true})).toHaveAttribute('data-review-status',status);
- await page.screenshot({path:`docs/listening-review-v2/after/${info.project.name}-navigator.png`});
+ await page.screenshot({path:`${process.env.ALUA_REVIEW_OUTPUT||'docs/listening-review-v2'}/after/${info.project.name}-navigator.png`});
  await page.keyboard.press('Escape');await expect(grid).toBeHidden();
  await go(page,11);await expect(page.locator('#question-11')).toBeInViewport();await sourceTab(page);await questionsTab(page);await expect(page.getByRole('region',{name:'Answer bank'}).first()).toBeVisible();
  await questionsTab(page);await questions.dispatchEvent('wheel',{deltaY:1000});await questions.evaluate(el=>{const next=el.querySelectorAll('[data-question-group]')[1]!;el.scrollTop+=next.getBoundingClientRect().top-el.getBoundingClientRect().top-20;});await expect(source.locator('header span')).toHaveCount(0);await go(page,40);await expect(page.locator('#question-40')).toBeInViewport();await expect(grid).toBeHidden();
@@ -134,7 +134,7 @@ for(const mode of ['preliminary','ungraded'])test(`${mode}: honest statuses and 
   await expect(page.locator('#question-1')).toContainText('no reliable official answer key');
  }
  await page.getByRole('button',{name:'All',exact:true}).click();await go(page,3);await expect(page.locator('#question-3')).toHaveAttribute('data-review-status','unanswered');
- await page.screenshot({path:`docs/listening-review-v2/after/${info.project.name}-${mode}.png`});
+ await page.screenshot({path:`${process.env.ALUA_REVIEW_OUTPUT||'docs/listening-review-v2'}/after/${info.project.name}-${mode}.png`});
  await page.getByRole('button',{name:'Question navigator',exact:true}).click();const grid=page.getByRole('navigation',{name:'Questions',exact:true});await expect(grid.getByRole('button')).toHaveCount(40);
  if(mode==='ungraded')await expect(grid.locator('[data-review-status=correct],[data-review-status=incorrect]')).toHaveCount(0);
  expect(mutations).toEqual([]);
@@ -170,7 +170,7 @@ test('Short mobile viewport keeps audio, navigator and panels reachable',async({
  await page.getByRole('button',{name:'Go to question 40',exact:true}).click();await expect(page.locator('#question-40')).toBeInViewport();
  await expect(page.getByRole('region',{name:'Listening audio player'})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.screenshot({path:`docs/listening-review-v2/after/${info.project.name}-short.png`});
+ await page.screenshot({path:`${process.env.ALUA_REVIEW_OUTPUT||'docs/listening-review-v2'}/after/${info.project.name}-short.png`});
 });
 
 
@@ -214,9 +214,9 @@ const explanation=(number:number)=>({what_happened:'В записи сначал
 test('AI review is click-only, cached, collapsible and uses one player for moments and loops',async({page},info)=>{
  let calls=0;await page.route('**/api/listening/review',route=>{calls++;const body=route.request().postDataJSON();expect(Object.keys(body).sort()).toEqual(['attempt_id','question_number']);return route.fulfill({status:200,json:explanation(body.question_number)});});
  const {mutations}=await load(page,'practice');await questionsTab(page);expect(calls).toBe(0);
- await expect(page.locator('#question-1').getByRole('button',{name:'Explain with AI'})).toHaveCount(0);
- await expect(page.locator('#question-3').getByRole('button',{name:'Explain with AI'})).toHaveCount(0);
- await go(page,2);await page.locator('#question-2').getByRole('button',{name:'Explain with AI'}).click();
+ await expect(page.locator('#question-1').getByRole('button',{name:/^(Explain with AI|View AI Explanation)$/})).toHaveCount(0);
+ await expect(page.locator('#question-3').getByRole('button',{name:/^(Explain with AI|View AI Explanation)$/})).toHaveCount(1);
+ await go(page,2);await page.locator('#question-2').getByRole('button',{name:/^(Explain with AI|View AI Explanation)$/}).click();
  const panel=page.getByRole('region',{name:'AI explanation for question 2'});await expect(panel).toContainText('Дослушайте уточнение');expect(calls).toBe(1);
  await panel.getByRole('button',{name:'Play Moment',exact:true}).click();
  await expect(page.locator('audio').first()).toHaveAttribute('src',/\/1$/);
@@ -229,18 +229,18 @@ test('AI review is click-only, cached, collapsible and uses one player for momen
  await expect.poll(()=>page.locator('audio').first().getAttribute('data-loop-seeks')).toMatch(/^[2-9]/);
  // Loop restart briefly pauses for an asynchronous seek. Wait for resumed playback.
  await expect.poll(()=>page.locator('audio').evaluateAll(els=>els.filter(el=>!(el as HTMLAudioElement).paused).length)).toBe(1);
- await page.screenshot({path:`docs/listening-review-v2/ai/${info.project.name}.png`});
+ await page.screenshot({path:`${process.env.ALUA_REVIEW_OUTPUT||'docs/listening-review-v2'}/ai/${info.project.name}.png`});
  await panel.getByRole('button',{name:'Loop Moment',exact:true}).click();await expect.poll(()=>page.locator('audio').first().evaluate(el=>(el as HTMLAudioElement).paused)).toBe(true);
- await page.locator('#question-2').getByRole('button',{name:'Explain with AI'}).click();await expect(panel).toHaveCount(0);
- await page.locator('#question-2').getByRole('button',{name:'Explain with AI'}).click();await expect(panel).toBeVisible();expect(calls).toBe(1);
- await go(page,12);await expect(panel).toHaveCount(0);await page.locator('#question-12').getByRole('button',{name:'Explain with AI'}).click();
+ await page.locator('#question-2').getByRole('button',{name:/^(Explain with AI|View AI Explanation)$/}).click();await expect(panel).toHaveCount(0);
+ await page.locator('#question-2').getByRole('button',{name:/^(Explain with AI|View AI Explanation)$/}).click();await expect(panel).toBeVisible();expect(calls).toBe(1);
+ await go(page,12);await expect(panel).toHaveCount(0);await page.locator('#question-12').getByRole('button',{name:/^(Explain with AI|View AI Explanation)$/}).click();
  const second=page.getByRole('region',{name:'AI explanation for question 12'});await second.getByRole('button',{name:'Loop Moment'}).click();await expect(page.locator('audio').first()).toHaveAttribute('src',/\/2$/);
  await expect.poll(()=>page.locator('audio').first().evaluate(el=>(el as HTMLAudioElement).paused)).toBe(false);
  await page.locator('audio').first().evaluate(el=>{el.setAttribute('data-end-loops','0');el.addEventListener('seeked',()=>{if((el as HTMLAudioElement).currentTime>11.3&&(el as HTMLAudioElement).currentTime<11.6)el.setAttribute('data-end-loops',String(Number(el.getAttribute('data-end-loops'))+1));});});
  await expect.poll(()=>page.locator('audio').first().getAttribute('data-end-loops')).toMatch(/^[2-9]/);
  await expect(page.locator('audio').first()).toHaveAttribute('src',/\/2$/);
  await go(page,1);await expect(second).toHaveCount(0);await expect.poll(()=>page.locator('audio').first().evaluate(el=>(el as HTMLAudioElement).paused)).toBe(true);
- await go(page,2);const reopen=page.locator('#question-2').getByRole('button',{name:'Explain with AI'});if(await reopen.getAttribute('aria-expanded')!=='true')await reopen.click();await panel.getByRole('button',{name:'Loop Moment'}).click();
+ await go(page,2);const reopen=page.locator('#question-2').getByRole('button',{name:/^(Explain with AI|View AI Explanation)$/});if(await reopen.getAttribute('aria-expanded')!=='true')await reopen.click();await panel.getByRole('button',{name:'Loop Moment'}).click();
  await page.getByRole('link',{name:'← Results',exact:true}).click();await expect(page.locator('audio')).toHaveCount(0);
  expect(mutations).toEqual([]);
 });
@@ -299,4 +299,30 @@ test('Part 1–4 navigation preserves each normal audio position',async({page})=
   await audio.evaluate(el=>(el as HTMLAudioElement).pause());
   expect(await audio.evaluate(el=>(el as HTMLAudioElement).currentTime)).toBeLessThan(part+3);
  }
+});
+
+
+test('Correct answers use verified non-AI moments and restore player position',async({page})=>{
+ let calls=0;
+ await page.route('**/api/listening/review',route=>{calls++;return route.fulfill({status:500});});
+ await load(page,'practice');
+ await page.route('**/api/alua/listening/attempts/*/moments/*',route=>route.fulfill({json:{moment:route.request().url().endsWith('/1')?{exam_id:fixtures.practice!.exam!.exam_id,question_number:1,part:1,start:1,end:2,source_version:'synthetic-browser-fixture'}:null}}));
+ await questionsTab(page);await go(page,2);await go(page,1);
+ const row=page.locator('#question-1'),audio=page.locator('audio').first();
+ await expect(row.getByRole('button',{name:'Explain with AI'})).toHaveCount(0);
+ await expect(row.getByRole('button',{name:'Play Moment',exact:true})).toBeVisible();
+ await expect.poll(()=>audio.evaluate(el=>(el as HTMLAudioElement).readyState)).toBeGreaterThan(0);
+ await page.getByLabel('Audio progress').fill('3.2');
+ await row.getByRole('button',{name:'Play Moment',exact:true}).focus();await page.keyboard.press('Enter');
+ await expect.poll(()=>audio.evaluate(el=>(el as HTMLAudioElement).paused)).toBe(false);
+ await expect.poll(()=>audio.evaluate(el=>(el as HTMLAudioElement).paused),{timeout:8000}).toBe(true);
+ await expect.poll(()=>audio.evaluate(el=>(el as HTMLAudioElement).currentTime)).toBeCloseTo(3.2,1);
+ await row.getByRole('button',{name:'Loop Moment',exact:true}).click();
+ await expect(row.getByRole('button',{name:'Stop Loop',exact:true})).toHaveAttribute('aria-pressed','true');
+ await go(page,4);
+ await expect.poll(()=>audio.evaluate(el=>(el as HTMLAudioElement).paused)).toBe(true);
+ await expect.poll(()=>audio.evaluate(el=>(el as HTMLAudioElement).currentTime)).toBeCloseTo(3.2,1);
+ await expect(page.locator('#question-4').getByRole('button',{name:'Explain with AI'})).toHaveCount(0);
+ await expect(page.locator('#question-4').getByRole('button',{name:/^(Play|Loop) Moment$/})).toHaveCount(0);
+ expect(calls).toBe(0);
 });

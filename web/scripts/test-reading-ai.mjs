@@ -10,7 +10,7 @@ const {chromium,webkit,expect:baseExpect}=require('@playwright/test');
 const expect=baseExpect.configure({timeout:20000});
 if(!process.env.ALUA_READING_AI_FIXTURE)throw Error('Run through pytest disposable backend fixture.');
 const fixture=JSON.parse(await readFile(process.env.ALUA_READING_AI_FIXTURE,'utf8'));
-const temp=await mkdtemp(join(tmpdir(),'alua-reading-ai-browser-')),output=join(root,'docs/reading-ai-review-v1');
+const temp=await mkdtemp(join(tmpdir(),'alua-reading-ai-browser-')),output=process.env.ALUA_READING_AI_OUTPUT||join(root,'docs/reading-ai-review-v1');
 await mkdir(output,{recursive:true});let server,log='';const checks=[];
 async function file(name,text){const path=join(temp,name);await mkdir(dirname(path),{recursive:true});await writeFile(path,text);}
 try{
@@ -19,7 +19,7 @@ try{
  await file('src/lib/firebase/client.ts',`import type {Auth} from 'firebase/auth';export function firebaseConfigured(){return true}export async function getFirebaseAuth():Promise<Auth>{throw Error('Local fixture only')}export async function getIdToken(){return ${JSON.stringify(fixture.token)}}`);
  await file('src/features/auth/session.ts',`'use client';import {useSyncExternalStore} from 'react';const initial={status:'loading' as const,user:null,profile:null,generation:0};const ready={status:'ready' as const,user:{uid:${JSON.stringify(fixture.uid)},email:null},profile:null,generation:1};export function useSession(){return useSyncExternalStore(()=>()=>{},()=>ready,()=>initial)}export async function prepareGoogleAuth(){return async()=>{}}export async function retrySession(){}export async function logout(){}export async function authenticate(){}export function rejectSession(){}`);
  let route=await readFile(join(root,'src/app/api/reading/explain/route.ts'),'utf8');
- route=route.replace('entry.count>=6','entry.count>=60').replace("import {getCloudflareContext} from '@opennextjs/cloudflare';",'').replace('const env=(await getCloudflareContext({async:true})).env as AIEnv;',"const env:AIEnv={GROQ_API_KEY:'local-fixture-only'};");
+ route=route.replace('entry.count>=6','entry.count>=60').replace("import {getCloudflareContext} from '@opennextjs/cloudflare';",'').replaceAll('getCloudflareContext({async:true})',"(async()=>({env:{AI_REVIEW_PROFILE:process.env.ALUA_TEST_REVIEW_PROFILE??'LEGACY_COMPAT',GROQ_API_KEY:'local-fixture-only'}}))()");
  await file('src/app/api/reading/explain/route.ts',route);
  await file('src/lib/ai/adapters/groq.ts',`import type {Adapter} from './common';
 export const groqAdapter:Adapter=async(_env,_model,input,signal)=>{
@@ -32,9 +32,30 @@ export const groqAdapter:Adapter=async(_env,_model,input,signal)=>{
 };`);
  const env={...process.env,NEXT_PUBLIC_API_BASE_URL:'http://127.0.0.1:3427/api/v1'};
  for(const key of Object.keys(env))if(key.startsWith('NEXT_PUBLIC_FIREBASE'))env[key]='';
- server=spawn(process.execPath,[require.resolve('next/dist/bin/next'),'dev','--webpack','--hostname','127.0.0.1','--port','3327'],{cwd:temp,env,stdio:['ignore','pipe','pipe']});
- server.stdout.on('data',d=>{log+=d;});server.stderr.on('data',d=>{log+=d;});
- for(let n=0;n<120;n++){try{if((await fetch('http://127.0.0.1:3327')).ok)break;}catch{}await new Promise(r=>setTimeout(r,250));if(n===119)throw Error(log.slice(-2500));}
+ async function launch(){
+  server=spawn(process.execPath,[require.resolve('next/dist/bin/next'),'dev','--webpack','--hostname','127.0.0.1','--port','3327'],{cwd:temp,env,stdio:['ignore','pipe','pipe']});
+  server.on('exit',(code,signal)=>{log+=`\nSERVER EXIT code=${code} signal=${signal}\n`;});
+  server.stdout.on('data',d=>{log+=d;});server.stderr.on('data',d=>{log+=d;});
+  for(let n=0;n<120;n++){
+   if(server.exitCode!==null)throw Error('Next server exited during readiness');
+   try{if((await fetch('http://127.0.0.1:3327/reading/attempts/'+fixture.attempt.id+'/result')).ok){await new Promise(r=>setTimeout(r,1000));if(server.exitCode===null)return;}}catch{}
+   await new Promise(r=>setTimeout(r,250));
+  }
+  throw Error('Next readiness timed out');
+ }
+ log+=`node=${process.version} executable=${process.execPath} cwd=${temp}\n`;
+ let nudgeRetried=false;
+ async function retryNudge(error){
+  if(nudgeRetried||!log.includes('This command stopped to show the upgrade recommendation. Retry the same command'))throw error;
+  if(server.exitCode===null)await Promise.race([new Promise(r=>server.once('exit',r)),new Promise(r=>setTimeout(r,3000))]);
+  if(server.exitCode!==1)throw error;
+  nudgeRetried=true;
+  await writeFile(join(output,'next-first-exit.log'),log);
+  console.warn('Next security reminder: one supported retry in the SAME temporary project. Upgrade remains a release gate.');
+  await launch();
+ }
+ try{await launch();}catch(error){await retryNudge(error);}
+ async function runChecks(){
  for(const [name,engine,viewport]of [['desktop',chromium,{width:1366,height:768}],['mobile',webkit,{width:390,height:844}]]){
   const browser=await engine.launch({headless:true});
   try{
@@ -53,6 +74,7 @@ export const groqAdapter:Adapter=async(_env,_model,input,signal)=>{
    await page.locator(`a[href="/reading/attempts/${aid}/review"]`).first().click();
    await expect(page.getByRole('button',{name:'Question navigator',exact:true})).toBeVisible();
    async function go(number){await page.getByRole('button',{name:'Question navigator',exact:true}).click();await page.getByRole('button',{name:new RegExp('^Question '+number+',')}).click();}
+   await go(1);await expect(page.getByRole('button',{name:'Explain question 1 with AI',exact:true})).toHaveCount(0);expect(requests).toBe(0);
    await go(7);const explain=page.getByRole('button',{name:/^(Explain question 7 with AI|View AI explanation for question 7)$/});
    await expect(explain).toBeVisible();await page.screenshot({path:join(output,`${name}-closed.png`),fullPage:true});
    await explain.focus();await page.keyboard.press('Enter');
@@ -102,6 +124,8 @@ export const groqAdapter:Adapter=async(_env,_model,input,signal)=>{
    await context.close();
   }finally{await browser.close();}
  }
+ }
+ try{await runChecks();}catch(error){await retryNudge(error);checks.length=0;await runChecks();}
  await writeFile(join(output,'results.json'),JSON.stringify(checks,null,2));console.log('2 PASS — real local Reading Result → Review → AI → evidence → return; retry, cache and stale responses');
-}catch(error){console.error(log.slice(-2500));throw error;}
-finally{if(server){server.kill('SIGTERM');if(server.exitCode===null)await new Promise(r=>server.once('exit',r));}await rm(temp,{recursive:true,force:true});}
+}catch(error){console.error(log);throw error;}
+finally{await writeFile(join(output,'next-server.log'),log);if(server){server.kill('SIGTERM');if(server.exitCode===null)await new Promise(r=>server.once('exit',r));}await rm(temp,{recursive:true,force:true});}

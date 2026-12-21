@@ -105,6 +105,49 @@ class Settings(BaseSettings):
     enrollment_code_ttl_minutes: int = Field(
         default=30, ge=5, le=1440, validation_alias="ENROLLMENT_CODE_TTL_MINUTES"
     )
+    ai_review_profile: Literal["LEGACY_COMPAT", "SECURE_ENFORCED", "SECURE_DEGRADED"] = Field(
+        default="LEGACY_COMPAT", validation_alias="AI_REVIEW_PROFILE"
+    )
+    ai_review_quota_mode: Literal["off", "observe", "enforce"] = Field(
+        default="off", validation_alias="AI_REVIEW_QUOTA_MODE"
+    )
+    ai_review_quota_window_seconds: int = Field(default=3600, ge=1, le=86400)
+    ai_review_quota_learner_limit: int | None = Field(default=None, ge=1)
+    ai_review_quota_global_limit: int | None = Field(default=None, ge=1)
+    ai_review_quota_global_concurrency: int | None = Field(default=None, ge=1)
+    ai_review_quota_learner_concurrency: int | None = Field(default=None, ge=1)
+
+    # Secure integration is opt-in; a selected secure path never falls back to legacy.
+    internal_ai_gateway_enabled: bool = Field(
+        default=False, validation_alias="INTERNAL_AI_GATEWAY_ENABLED"
+    )
+    ai_inference_ticket_issuance_enabled: bool = Field(
+        default=False, validation_alias="AI_INFERENCE_TICKET_ISSUANCE_ENABLED"
+    )
+    ai_gateway_environment: Literal["local", "staging", "production"] = Field(
+        default="production", validation_alias="AI_GATEWAY_ENVIRONMENT"
+    )
+    ai_gateway_inference_keys: str = Field(
+        default="", repr=False, validation_alias="AI_GATEWAY_INFERENCE_KEYS"
+    )
+    ai_gateway_callback_keys: str = Field(
+        default="", repr=False, validation_alias="AI_GATEWAY_CALLBACK_KEYS"
+    )
+    ai_gateway_worker_origin: str = Field(
+        default="https://alua.study", validation_alias="AI_GATEWAY_WORKER_ORIGIN"
+    )
+    ai_gateway_inference_kid: str = Field(default="", validation_alias="AI_GATEWAY_INFERENCE_KID")
+
+    # Shared orchestration remains opt-in; rollout also requires the canary gate.
+    shared_ai_review_enabled: bool = Field(
+        default=False, validation_alias="SHARED_AI_REVIEW_ENABLED"
+    )
+    shared_ai_review_write_enabled: bool = Field(
+        default=False, validation_alias="SHARED_AI_REVIEW_WRITE_ENABLED"
+    )
+    shared_ai_review_canary_percent: int = Field(
+        default=0, ge=0, le=100, validation_alias="SHARED_AI_REVIEW_CANARY_PERCENT"
+    )
     reading_ai_enabled: bool = Field(default=True, validation_alias="READING_AI_ENABLED")
     reading_ai_worker_url: str = Field(
         default="https://alua.study/api/reading/explain", validation_alias="READING_AI_WORKER_URL"

@@ -1,3 +1,6 @@
+import {denyExplain} from '../src/lib/ai/release-policy';
+import {listeningPrompt} from '../src/lib/ai/listening-prompt';
+import {AI_REVIEW_PROXY_TIMEOUT_MS} from '../src/lib/api/deadlines';
 import {createHash} from 'node:crypto';
 import {models} from '../src/lib/ai/tasks';
 import {validateReview} from '../src/lib/ai/review';
@@ -151,7 +154,7 @@ test("Listening Worker accepts only owned completed server context and ignores c
   return status===200?Response.json({choices:[{message:{content:JSON.stringify(invalid?{...ai,quote:'invented evidence'}:ai),reasoning:'secret internal'}}]}):Response.json({}, {status});
  };
  const context={learner_id:'real-owner',fingerprint:'server-hash',duration:12,part:1,book:4,test:1,unavailable_reason:null,user_answer:'wrong',correct_answer:'forty',segments:[{id:'seg-0001',start:1,end:2,text:'Forty pounds.'}]};
- new Function('require','exports',code)((name:string)=>name.includes('cloudflare')?{getCloudflareContext:()=>({env:{GROQ_API_KEY:'test-only',AI:{run:async()=>{calls++;return {response:JSON.stringify(invalid?{...ai,quote:'invented evidence'}:ai)};}}}})}:name.includes('proxy')?{proxyAlua:async(_r:Request,segments:string[])=>{expect(segments.slice(-3)).toEqual(['ai-review','2','context']);return Response.json(context,{status:owned?200:403});}}:name.includes('/review')?{validateReview}:{listeningInference,reviewJSON,ProviderError},exports);
+ new Function('require','exports',code)((name:string)=>name.includes('release-policy')?{denyExplain}:name.includes('listening-prompt')?{listeningPrompt}:name.includes('cloudflare')?{getCloudflareContext:()=>({env:{AI_REVIEW_PROFILE:'LEGACY_COMPAT',GROQ_API_KEY:'test-only',AI:{run:async()=>{calls++;return {response:JSON.stringify(invalid?{...ai,quote:'invented evidence'}:ai)};}}}})}:name.includes('proxy')?{proxyAlua:async(_r:Request,segments:string[])=>{expect(segments.slice(-3)).toEqual(['ai-review','2','context']);return Response.json(context,{status:owned?200:403});}}:name.includes('/review')?{validateReview}:{listeningInference,reviewJSON,ProviderError},exports);
  // The backend persists these provenance fields with a validated review.
  // Keep exact DTO equality and check the hash against the actual outbound system prompt.
  const assertReview=async(response:Response,provider:'groq'|'cloudflare')=>{
@@ -183,7 +186,7 @@ test("Cloudflare documented quota/timeouts/configuration errors allow failover",
 test("Listening public review entry bounds input and forwards only IDs to protected backend",async()=>{
  const code=ts.transpileModule(readFileSync('src/app/api/listening/review/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const exports:{POST?:(r:Request)=>Promise<Response>}={};let calls=0;
- new Function('require','exports',code)(()=>({proxyAlua:async(request:Request,segments:string[],_configured:unknown,timeout:number)=>{calls++;expect(request.method).toBe('POST');expect(segments.slice(-2)).toEqual(['ai-review','2']);expect(timeout).toBe(55000);return Response.json({ok:true});}}),exports);
+ new Function('require','exports',code)((name:string)=>name.includes('deadlines')?{AI_REVIEW_PROXY_TIMEOUT_MS}:({proxyAlua:async(request:Request,segments:string[],_configured:unknown,timeout:number)=>{calls++;expect(request.method).toBe('POST');expect(segments.slice(-2)).toEqual(['ai-review','2']);expect(timeout).toBe(AI_REVIEW_PROXY_TIMEOUT_MS);return Response.json({ok:true});}}),exports);
  const request=(patch={},token='Bearer fixture.jwt.signature',origin='https://alua.test')=>exports.POST!(new Request('https://alua.test/api/listening/review',{method:'POST',headers:{Authorization:token,Origin:origin},body:JSON.stringify({attempt_id:'11111111-2222-4333-8444-555555555555',question_number:2,...patch})}));
  expect((await request({},'')).status).toBe(401);expect((await request({},undefined,'https://untrusted.test')).status).toBe(403);expect((await request({transcript:'injected'})).status).toBe(400);expect(calls).toBe(0);
  expect((await request()).status).toBe(200);expect(calls).toBe(1);

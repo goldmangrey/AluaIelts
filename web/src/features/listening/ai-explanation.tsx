@@ -1,4 +1,5 @@
 "use client";
+import {AI_REVIEW_CLIENT_TIMEOUT_MS} from '@/lib/api/deadlines';
 import {AITypewriter} from "@/components/ai-typewriter";
 import {LuaMascot} from '@/components/lua-mascot';
 import {useEffect,useRef,useState} from 'react';
@@ -14,7 +15,7 @@ function load(uid:string,attemptId:string,number:number,onGenerating:()=>void) {
  const existing=requests.get(key);if(existing){existing.listeners.add(onGenerating);if(existing.generating)onGenerating();return existing.promise;}
  if(requests.size>=120)throw Error('busy');
  const promise=(async()=>{
-  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),55_000);
+  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),AI_REVIEW_CLIENT_TIMEOUT_MS);
   try{
    const stored=await practiceApi(uid)(`/practice/reviews/listening/${attemptId}?question=${number}`,abort.signal) as {response:AIExplanationData|null};
    if(stored.response)return stored.response;
@@ -27,7 +28,7 @@ function load(uid:string,attemptId:string,number:number,onGenerating:()=>void) {
   }finally{clearTimeout(timer);const flight=requests.get(key);if(flight){flight.generating=false;flight.listeners.clear();}}
  })();requests.set(key,{until:now+60_000,promise,generating:false,listeners:new Set([onGenerating])});void promise.catch(()=>{if(requests.get(key)?.promise===promise)requests.delete(key)});return promise;
 }
-export function AIExplanation({uid,attemptId,number,initial,onLoaded,onPlay,looping,showMascot=true}:{showMascot?:boolean;uid:string;attemptId:string;number:number;initial?:AIExplanationData;onLoaded:(data:AIExplanationData)=>void;onPlay:(data:AIExplanationData,loop:boolean)=>void;looping:boolean}){
+export function AIExplanation({uid,attemptId,number,initial,onLoaded,onPlay,looping,showMascot=true,allowPlayback=true}:{showMascot?:boolean;allowPlayback?:boolean;uid:string;attemptId:string;number:number;initial?:AIExplanationData;onLoaded:(data:AIExplanationData)=>void;onPlay:(data:AIExplanationData,loop:boolean)=>void;looping:boolean}){
  const owner=JSON.stringify([uid,attemptId,number]);
  const [state,setState]=useState<{owner:string;data?:AIExplanationData;error?:boolean;generating?:boolean}>({owner,data:initial}),[revision,setRevision]=useState(0);
  const callback=useRef(onLoaded);useEffect(()=>{callback.current=onLoaded},[onLoaded]);
@@ -37,7 +38,7 @@ export function AIExplanation({uid,attemptId,number,initial,onLoaded,onPlay,loop
  {showMascot&&(data||state.owner===owner&&state.generating&&!error)&&<LuaMascot context="review" emotion={data?"aha":"thinking"} size={60}/>}
  {!data?(error?<p role="status">Не удалось загрузить разбор. <button type="button" onClick={()=>{setState({owner});setRevision(v=>v+1)}}>Retry</button></p>:<p role="status">Готовим разбор…</p>):<>
  <AITypewriter key={owner} identity={owner} content={JSON.stringify([data.what_happened,data.why,data.next_time])} active={showMascot}><p>{data.what_happened}</p><p>{data.why}</p><p className={r.aiTip}>{data.next_time}</p></AITypewriter>
- {data.evidence.available&&typeof data.evidence.clip_start==='number'&&typeof data.evidence.clip_end==='number'&&<div className={r.aiActions}><button type="button" onPointerDown={e=>e.preventDefault()} onClick={e=>{e.currentTarget.focus({preventScroll:true});onPlay(data,false)}}>Play Moment</button><button type="button" aria-pressed={looping} onPointerDown={e=>e.preventDefault()} onClick={e=>{e.currentTarget.focus({preventScroll:true});onPlay(data,true)}}>Loop Moment</button></div>}
+ {allowPlayback&&data.evidence.available&&typeof data.evidence.clip_start==='number'&&typeof data.evidence.clip_end==='number'&&<div className={r.aiActions}><button type="button" onPointerDown={e=>e.preventDefault()} onClick={e=>{e.currentTarget.focus({preventScroll:true});onPlay(data,false)}}>Play Moment</button><button type="button" aria-pressed={looping} onPointerDown={e=>e.preventDefault()} onClick={e=>{e.currentTarget.focus({preventScroll:true});onPlay(data,true)}}>Loop Moment</button></div>}
  {data.evidence.available&&data.evidence.quote&&<details><summary>Transcript quote</summary><blockquote>{data.evidence.quote}</blockquote></details>}
  </>}
  </section>;

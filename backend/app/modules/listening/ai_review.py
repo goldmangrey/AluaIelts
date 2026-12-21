@@ -19,6 +19,7 @@ from app.core.config import get_settings
 from app.core.exceptions import AluaError, ConflictError, ExternalServiceError, ValidationError
 from app.modules import private_ai_cache as cache
 from app.modules.listening.catalog import CONTENT, digest, questions
+from app.modules.practice.ai_gateway.policy import uses_gateway
 
 # A stale deployment interpreter must fail as a controlled service error, not HTTP500.
 try:
@@ -145,7 +146,7 @@ class AIReview:
             saved = next(
                 (q for q in row.result["questions"] if q["question_number"] == number), None
             )
-            if not saved or saved["correct"] is not False or saved.get("grading_issue"):
+            if not saved or saved.get("grading_issue") or saved["correct"] is not False:
                 raise ValidationError(
                     "AI review is available for scored incorrect or unanswered questions only."
                 )
@@ -251,14 +252,19 @@ class AIReview:
         safe = {
             "what_happened": "В этом фрагменте есть фраза для сравнения с ключом.",
             "why": (
-                "Ответ не указан. Найдите подтверждение правильного ответа в цитате."
+                "Ответ совпадает с ключом. Цитата подтверждает правильный ответ."
+                if context.get("category") == "CORRECT"
+                else "Ответ не указан. Найдите подтверждение правильного ответа в цитате."
                 if context.get("user_answer") == ""
                 else "Ответ не совпадает с ключом. Сравните его с цитатой."
             ),
             "next_time": "Прослушайте фрагмент ещё раз и сравните его с вопросом.",
         }
         for field, text in prose.items():
-            if mind.search(text):
+            if mind.search(text) or (
+                context.get("category") == "CORRECT"
+                and re.search(r"ошиб|неверн|неправильн|не совпадает|не подходит", text, re.I)
+            ):
                 prose[field] = safe[field]
         return {
             **prose,
@@ -275,6 +281,17 @@ class AIReview:
 
     def explain(self, uid, aid, number, authorization):
         from app.modules.practice.reviews import saved_review
+        from app.modules.practice.shared_adapters import dispatch, enabled
+
+        if enabled(uid):
+            shared = dispatch(self, "listening", uid, aid, number, authorization)
+            if shared is not None:
+                return shared
+
+        if uses_gateway():
+            from app.modules.practice.ai_gateway.personal import secure_review
+
+            return secure_review(self, "listening", uid, aid, number, VERSION)
 
         return saved_review(
             self.service,
@@ -286,7 +303,7 @@ class AIReview:
             VERSION,
         )
 
-    def _generate(self, uid, aid, number, authorization):
+    def _generate(self, uid, aid, number, authorization, *, inference=None, cache_only=False):
         context = self.context(uid, aid, number)
         path = (
             Path(get_settings().listening_ai_cache_root)
@@ -313,34 +330,18 @@ class AIReview:
                 return dict(validated, cached=True)
         except (OSError, ValueError, KeyError):
             pass
+        if cache_only and not context["unavailable_reason"]:
+            return None
         with allowance(uid):
             if context["unavailable_reason"]:
                 result = unavailable(context["part"], context["unavailable_reason"])
             else:
-                url = get_settings().listening_ai_worker_url
-                parsed = urlparse(url)
-                if not (
-                    parsed.scheme == "https"
-                    and parsed.hostname == "alua.study"
-                    or parsed.scheme == "http"
-                    and parsed.hostname in ("localhost", "127.0.0.1")
-                ):
-                    raise ExternalServiceError(
-                        "AI endpoint is not configured.", "ai_review_unavailable"
-                    )
                 try:
-                    response = httpx.post(
-                        url,
-                        headers={"Authorization": authorization},
-                        json={"attempt_id": aid, "question_number": number},
-                        timeout=50,
-                        follow_redirects=False,
+                    raw = (
+                        inference(context)
+                        if inference is not None
+                        else self._legacy_infer(aid, number, authorization)
                     )
-                    if response.status_code == 429:
-                        raise AluaError("Please try again shortly.", "ai_review_rate_limited", 429)
-                    if response.status_code != 200:
-                        raise ValueError("Provider unavailable")
-                    raw = response.json()
                     # The Worker re-reads context; reject a snapshot/QA change in flight.
                     if raw.get("fingerprint") != context["fingerprint"]:
                         raise ValueError("Context changed")
@@ -363,3 +364,29 @@ class AIReview:
                     "AI review cache is unavailable.", "ai_review_cache_unavailable"
                 ) from None
             return dict(result, cached=False)
+
+    def _legacy_infer(self, aid, number, authorization):
+        if uses_gateway():
+            raise ExternalServiceError("Unsigned inference is disabled in secure mode.")
+        url = get_settings().listening_ai_worker_url
+        parsed = urlparse(url)
+        if not (
+            parsed.scheme == "https"
+            and parsed.hostname == "alua.study"
+            or parsed.scheme == "http"
+            and parsed.hostname in ("localhost", "127.0.0.1")
+        ):
+            raise ExternalServiceError("AI endpoint is not configured.", "ai_review_unavailable")
+        response = httpx.post(
+            url,
+            headers={"Authorization": authorization},
+            json={"attempt_id": aid, "question_number": number},
+            timeout=50,
+            follow_redirects=False,
+        )
+        if response.status_code == 429:
+            raise AluaError("Please try again shortly.", "ai_review_rate_limited", 429)
+        if response.status_code != 200:
+            raise ValueError("Provider unavailable")
+        raw = response.json()
+        return raw

@@ -302,6 +302,9 @@ def test_reading_ai_browser_real_endpoints(system, monkeypatch, tmp_path):
     attempt, _ = start(client, h, eid="cambridge-07-test-01")
     aid = attempt["id"]
     answer = {"cambridge-07-test-01-q-07": "touch", "cambridge-07-test-01-q-08": "wrong"}
+    answer["cambridge-07-test-01-q-01"] = get_catalog().keys["cambridge-07-test-01"]["answers"][0][
+        "accepted_answers"
+    ][0]
     response = client.post(
         f"/api/v1/reading/attempts/{aid}/submit", headers=h, json=submit_payload(attempt, answer)
     )
@@ -449,9 +452,12 @@ def test_expired_correct_blank_unordered_and_corrupt_source():
     service, row = context_service(eid, answers, status="expired")
     qid = eid + "-q-07"
     context = service.context("fixture-context", "a", qid)
+    assert context["is_correct"] and context["unavailable_reason"] == "correct_answer_no_ai"
+    # Historical validators remain compatible; only new generation is retired.
+    historical_context = {**context, "unavailable_reason": None}
     assert (
-        context["is_correct"]
-        and "засчитан верным" in validate(context, model_for(context))["why_user_answer_wrong"]
+        "засчитан верным"
+        in validate(historical_context, model_for(historical_context))["why_user_answer_wrong"]
     )
     row.snapshot["exam"]["passages"][0]["content"][3]["text"] += "\ufffd"
     assert service.context("fixture-context", "a", qid)["unavailable_reason"] == "source_integrity"
@@ -649,3 +655,29 @@ def test_explicit_heading_targets_and_frozen_source_fail_closed():
         copy.deepcopy(next(b for b in passage["content"] if b.get("label") == "A"))
     )
     assert service.context("typed", "a", qid)["unavailable_reason"] == "heading_context_unavailable"
+
+
+def test_correct_private_file_history_remains_readable(monkeypatch, tmp_path):
+    from test_reading import perfect
+
+    from app.modules import private_ai_cache
+
+    eid = "cambridge-07-test-01"
+    service, _ = context_service(eid, perfect(get_catalog().keys[eid]))
+    qid = eid + "-q-07"
+    context = service.context("fixture-context", "a", qid)
+    assert context["unavailable_reason"] == "correct_answer_no_ai"
+    raw = model_for({**context, "unavailable_reason": None})
+    monkeypatch.setattr(get_settings(), "reading_ai_cache_root", str(tmp_path))
+    path = tmp_path / (ai.digest(["fixture-context", "a", qid, context["fingerprint"]]) + ".json")
+    private_ai_cache.save(path, {"fingerprint": context["fingerprint"], "raw": raw})
+    before = path.read_bytes()
+    monkeypatch.setattr(
+        ai.httpx,
+        "stream",
+        lambda *a, **k: pytest.fail("Historical correct review must not generate"),
+    )
+    response = service._generate("fixture-context", "a", qid, "Bearer fixture")
+    assert response["cached"] is True
+    assert response["review"]["evidence_status"] == "found"
+    assert path.read_bytes() == before

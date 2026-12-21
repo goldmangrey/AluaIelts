@@ -1,3 +1,6 @@
+import {denyExplain} from '../src/lib/ai/release-policy';
+import {listeningPrompt} from '../src/lib/ai/listening-prompt';
+import {AI_REVIEW_PROXY_TIMEOUT_MS} from '../src/lib/api/deadlines';
 import {test, expect} from '@playwright/test';
 import {createAI, type Telemetry} from '../src/lib/ai/orchestrator';
 import {type Adapter, type AIEnv, type Provider, ProviderError, retryAfter, timed, chatOutput} from '../src/lib/ai/adapters/common';
@@ -235,6 +238,9 @@ function writingRouteHarness(){
  const code=ts.transpileModule(readFileSync('src/app/api/writing/assess/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const exports:{POST?:(r:Request)=>Promise<Response>}={};
  new Function('require','exports',code)((name:string)=>{
+   if(name.includes('release-policy'))return {denyExplain};
+   if(name.includes('listening-prompt'))return {listeningPrompt};
+   if(name.includes('deadlines'))return {AI_REVIEW_PROXY_TIMEOUT_MS};
   if(name==='@opennextjs/cloudflare')return {getCloudflareContext:async()=>{environment++;if(mode==='environment')throw Error('synthetic setup error');return {env:{WRITING_BRIDGE_SECRET:'test-server-bridge-only-not-a-real-secret',AI:{run:async()=>{throw Error('No real AI permitted')}}}}}};
   if(name.endsWith('/tasks'))return {candidates:()=>[{provider:'cloudflare'}]};
   if(name.endsWith('/proxy'))return {proxyAlua:async()=>mode==='ownership'?Response.json({error:{code:'not_found'}},{status:404}):Response.json(attempt)};
@@ -391,7 +397,10 @@ test('Listening explain preserves provider 429 and controls provider failures as
  for(const status of [429,503]){
   const exports:{POST?:(request:Request)=>Promise<Response>}={};
   new Function('require','exports',code)((name:string)=>{
-   if(name==='@opennextjs/cloudflare')return {getCloudflareContext:async()=>({env:{}})};
+   if(name.includes('release-policy'))return {denyExplain};
+   if(name.includes('listening-prompt'))return {listeningPrompt};
+   if(name.includes('deadlines'))return {AI_REVIEW_PROXY_TIMEOUT_MS};
+   if(name==='@opennextjs/cloudflare')return {getCloudflareContext:async()=>({env:{AI_REVIEW_PROFILE:'LEGACY_COMPAT'}})};
    if(name.endsWith('/proxy'))return {proxyAlua:async()=>Response.json({learner_id:'synthetic',segments:[],fingerprint:'test',unavailable_reason:null})};
    if(name.endsWith('/providers'))return {ProviderError,listeningInference:async()=>{throw new ProviderError(status,true)}};
    if(name.endsWith('/review'))return {validateReview:()=>{throw Error('No inference result expected')}};
@@ -400,4 +409,32 @@ test('Listening explain preserves provider 429 and controls provider failures as
   const response=await exports.POST!(new Request('https://alua.study/api/listening/explain',{method:'POST',headers:{authorization:'Bearer synthetic'},body:JSON.stringify({attempt_id:'11111111-2222-4333-8444-555555555555',question_number:1})}));
   expect(response.status).toBe(status);expect((await response.json()).error.code).toBe('ai_review_unavailable');
  }
+});
+
+
+test('Listening correct answers never expose new AI generation',async()=>{
+ const {canExplainListening}=await import('../src/features/listening/ai-eligibility');
+ expect(canExplainListening('correct')).toBe(false);
+ expect(canExplainListening('incorrect')).toBe(true);
+ expect(canExplainListening('unanswered')).toBe(true);
+ expect(canExplainListening('ungraded')).toBe(false);
+});
+
+test('Listening CORRECT direct inference is rejected before provider invocation',async()=>{
+ const code=ts.transpileModule(readFileSync('src/app/api/listening/explain/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const messages:{role:string;content:string}[]=[];
+ const exports:{POST?:(request:Request)=>Promise<Response>}={};
+ new Function('require','exports',code)((name:string)=>{
+   if(name.includes('release-policy'))return {denyExplain};
+   if(name.includes('listening-prompt'))return {listeningPrompt};
+   if(name.includes('deadlines'))return {AI_REVIEW_PROXY_TIMEOUT_MS};
+  if(name==='@opennextjs/cloudflare')return {getCloudflareContext:async()=>({env:{AI_REVIEW_PROFILE:'LEGACY_COMPAT'}})};
+  if(name.endsWith('/proxy'))return {proxyAlua:async()=>Response.json({learner_id:'synthetic-correct',category:'CORRECT',segments:[],fingerprint:'test',unavailable_reason:null})};
+  if(name.endsWith('/providers'))return {ProviderError,listeningInference:async(_env:unknown,input:{messages:typeof messages})=>{messages.push(...input.messages);return {};}};
+  if(name.endsWith('/review'))return {validateReview:()=>({})};
+  throw Error(name);
+ },exports);
+ const response=await exports.POST!(new Request('https://alua.study/api/listening/explain',{method:'POST',headers:{authorization:'Bearer synthetic'},body:JSON.stringify({attempt_id:'11111111-2222-4333-8444-555555555555',question_number:1})}));
+ expect(response.status).toBe(422);
+ expect(messages).toEqual([]);
 });
