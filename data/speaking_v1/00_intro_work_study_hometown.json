@@ -1,0 +1,204 @@
+{
+  "scenario_id": "00_intro_work_study_hometown",
+  "title": "Intro: Greeting, Work/Study Fork, and Hometown",
+  "version": "1.0.0",
+  "status": "draft",
+  "source": {
+    "origin_type": "original_authored",
+    "notes": "Independently authored original warm-up interview questions for Lua. Covers standard IELTS Part 1 introductory themes without copying official or third-party wording.",
+    "verified_official": false
+  },
+  "routing_rules": {
+    "entry_branch": "greeting",
+    "target_turn_budget": {
+      "min_turns": 5,
+      "max_turns": 7
+    },
+    "fork_outcomes": {
+      "work": {
+        "next_sequence": ["work", "hometown_home", "topic_ladder"],
+        "max_branch_questions": 3,
+        "rule": "When the learner indicates they work (full-time, part-time, freelance, or self-employed), enter the work branch for 2-3 questions starting with intro_work_01, then move to hometown_home."
+      },
+      "study": {
+        "next_sequence": ["study", "hometown_home", "topic_ladder"],
+        "max_branch_questions": 3,
+        "rule": "When the learner indicates they are a student (school, university, or vocational training), enter the study branch for 2-3 questions starting with intro_study_01, then move to hometown_home."
+      },
+      "both": {
+        "next_sequence": ["work", "study", "hometown_home", "topic_ladder"],
+        "max_branch_questions": 3,
+        "rule": "When the learner both works and studies, ask 1-2 questions from their primary (or first-mentioned, defaulting to work) branch plus 1 complementary non-overlapping question from the secondary branch (capped at 3 combined questions), then move to hometown_home."
+      },
+      "neither": {
+        "next_sequence": ["hometown_home", "topic_ladder"],
+        "max_branch_questions": 0,
+        "rule": "When the learner is taking a break, job-hunting, retired, or on leave, acknowledge warmly, skip both work and study branches entirely, and proceed directly to hometown_home for 2-3 questions."
+      },
+      "ambiguous": {
+        "next_sequence": ["hometown_home", "topic_ladder"],
+        "max_branch_questions": 0,
+        "max_clarification_retries": 1,
+        "rule": "When the reply to intro_fork_01 is too brief or unclear, ask the gentle_probe of intro_fork_01 once. If resolved, route to work, study, both, or neither; if still unclear, skip work/study without pressure and continue to hometown_home."
+      }
+    },
+    "branch_transitions": {
+      "greeting": ["fork"],
+      "fork": ["work", "study", "hometown_home"],
+      "work": ["study", "hometown_home"],
+      "study": ["work", "hometown_home"],
+      "hometown_home": ["topic_ladder"]
+    },
+    "handoff_rule": "After completing 2-3 questions in hometown_home and reaching the 5-7 turn intro budget (or earlier in 3-5 turns if skip_if_already_answered already covered the key slots), Lua opens the selected topic_ladder using its neutral entry_bridge.",
+    "skip_if_already_answered": {
+      "policy": "Before asking any intro question, check whether its target information was already explicitly provided in an earlier turn. If covered, acknowledge it briefly and skip to the next uncovered question or branch; never repeat a question whose answer is already known.",
+      "early_handoff_allowed": true,
+      "slots": {
+        "occupation_status": {
+          "skip_question_ids": ["intro_fork_01"],
+          "rule": "If the learner already stated whether they work, study, do both, or are on a break during greeting, skip intro_fork_01 and route directly via the matching fork_outcomes path."
+        },
+        "job_or_major_title": {
+          "skip_question_ids": ["intro_work_01", "intro_study_01"],
+          "rule": "If the learner already named their job role or field of study, skip the corresponding opening question (intro_work_01 or intro_study_01) and continue with follow-up questions in that branch (e.g. intro_work_02/03 or intro_study_02/03)."
+        },
+        "location_city": {
+          "skip_question_ids": ["intro_hometown_01"],
+          "rule": "If the learner already named and briefly described their city or hometown, skip intro_hometown_01 and enter hometown_home at intro_hometown_02, intro_hometown_03, or intro_hometown_04."
+        },
+        "free_time_activity": {
+          "skip_question_ids": ["free_time_q01"],
+          "rule": "If the learner already described how they unwind or spend free time during the intro, pass this covered slot at handoff so the topic_ladder can skip free_time_q01 and open with an uncovered angle (e.g. free_time_q02, free_time_q04, or free_time_q05)."
+        }
+      }
+    }
+  },
+  "questions": [
+    {
+      "id": "intro_greeting_01",
+      "branch": "greeting",
+      "text": "Hi there, I'm Lua! It's really nice to meet you — how has your day been going so far?",
+      "gentle_probe": "Even just a quick word is fine — has it been a busy day or a fairly relaxed one?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_fork_01",
+      "branch": "fork",
+      "text": "To get started, are you working at the moment, or are you studying?",
+      "gentle_probe": "And if you're doing both, or taking a break right now, feel free to tell me about that too.",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_work_01",
+      "branch": "work",
+      "text": "What kind of work do you do at the moment?",
+      "gentle_probe": "What does a typical day look like for you — for example, one or two main tasks you usually handle?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_work_02",
+      "branch": "work",
+      "text": "What do you enjoy most about your job?",
+      "gentle_probe": "Is it the work itself, the people around you, or something else?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_work_03",
+      "branch": "work",
+      "text": "What part of your work tends to be the most challenging?",
+      "gentle_probe": "How do you usually deal with that when it comes up?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_work_04",
+      "branch": "work",
+      "text": "Do you see yourself staying in this field for the next few years, or would you like to try something different?",
+      "gentle_probe": "What appeals to you about that direction?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_study_01",
+      "branch": "study",
+      "text": "What are you studying right now?",
+      "gentle_probe": "What first drew you to that subject — was it something you were always curious about?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_study_02",
+      "branch": "study",
+      "text": "Which part of your classes or coursework do you find most engaging?",
+      "gentle_probe": "Could you give me an example of a topic or project you liked?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_study_03",
+      "branch": "study",
+      "text": "What do you find most demanding about being a student at the moment?",
+      "gentle_probe": "Is it managing deadlines, exams, or something else?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_study_04",
+      "branch": "study",
+      "text": "What kind of path are you hoping to follow once you finish your studies?",
+      "gentle_probe": "Do you already have a specific role or goal in mind?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_hometown_01",
+      "branch": "hometown_home",
+      "text": "Let's talk a bit about where you live — how would you describe your hometown or current city to someone who has never been there?",
+      "gentle_probe": "Is it more of a lively place or quite calm and quiet?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_hometown_02",
+      "branch": "hometown_home",
+      "text": "What do you like best about the neighbourhood or area you live in right now?",
+      "gentle_probe": "Are there any local spots or conveniences you really appreciate?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_hometown_03",
+      "branch": "hometown_home",
+      "text": "Has the place where you live changed much over the last few years?",
+      "gentle_probe": "For example, have you noticed new buildings, cafés, or changes in traffic?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    },
+    {
+      "id": "intro_hometown_04",
+      "branch": "hometown_home",
+      "text": "If you could improve one thing about your home or local area, what would it be?",
+      "gentle_probe": "How would that make daily life better for you?",
+      "version": "1.0.0",
+      "status": "draft",
+      "tts_audio_key": null
+    }
+  ]
+}

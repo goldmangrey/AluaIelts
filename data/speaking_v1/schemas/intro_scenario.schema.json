@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://alua.study/schemas/speaking_v1/intro_scenario.schema.json",
+  "title": "Alua Speaking V1 Intro Scenario",
+  "description": "Schema for versioned introductory branching scenario files in Alua Speaking V1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_id",
+    "title",
+    "version",
+    "status",
+    "source",
+    "routing_rules",
+    "questions"
+  ],
+  "properties": {
+    "scenario_id": {
+      "type": "string",
+      "pattern": "^[0-9]{2}_[a-z0-9_]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "ai_checked", "expert_approved", "archived"]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin_type", "notes", "verified_official"],
+      "properties": {
+        "origin_type": {
+          "type": "string",
+          "enum": [
+            "original_authored",
+            "inspired_by_reported_topics",
+            "official_sample_verified"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 10
+        },
+        "verified_official": {
+          "type": "boolean"
+        }
+      }
+    },
+    "routing_rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entry_branch",
+        "target_turn_budget",
+        "fork_outcomes",
+        "branch_transitions",
+        "handoff_rule",
+        "skip_if_already_answered"
+      ],
+      "properties": {
+        "entry_branch": {
+          "type": "string",
+          "const": "greeting"
+        },
+        "target_turn_budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min_turns", "max_turns"],
+          "properties": {
+            "min_turns": {
+              "type": "integer",
+              "minimum": 3
+            },
+            "max_turns": {
+              "type": "integer",
+              "minimum": 3
+            }
+          }
+        },
+        "fork_outcomes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["work", "study", "both", "neither", "ambiguous"],
+          "properties": {
+            "work": { "$ref": "#/$defs/forkOutcome" },
+            "study": { "$ref": "#/$defs/forkOutcome" },
+            "both": { "$ref": "#/$defs/forkOutcome" },
+            "neither": { "$ref": "#/$defs/forkOutcome" },
+            "ambiguous": { "$ref": "#/$defs/forkOutcome" }
+          }
+        },
+        "branch_transitions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["greeting", "fork", "work", "study", "hometown_home"],
+          "properties": {
+            "greeting": { "$ref": "#/$defs/transitionTargets" },
+            "fork": { "$ref": "#/$defs/transitionTargets" },
+            "work": { "$ref": "#/$defs/transitionTargets" },
+            "study": { "$ref": "#/$defs/transitionTargets" },
+            "hometown_home": { "$ref": "#/$defs/transitionTargets" }
+          }
+        },
+        "handoff_rule": {
+          "type": "string",
+          "minLength": 10
+        },
+        "skip_if_already_answered": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["policy", "early_handoff_allowed", "slots"],
+          "properties": {
+            "policy": {
+              "type": "string",
+              "minLength": 10
+            },
+            "early_handoff_allowed": {
+              "type": "boolean"
+            },
+            "slots": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "occupation_status",
+                "job_or_major_title",
+                "location_city",
+                "free_time_activity"
+              ],
+              "properties": {
+                "occupation_status": { "$ref": "#/$defs/skipSlotRule" },
+                "job_or_major_title": { "$ref": "#/$defs/skipSlotRule" },
+                "location_city": { "$ref": "#/$defs/skipSlotRule" },
+                "free_time_activity": { "$ref": "#/$defs/skipSlotRule" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 12,
+      "maxItems": 15,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branch",
+          "text",
+          "version",
+          "status",
+          "tts_audio_key"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^intro_[a-z]+_[0-9]{2}$"
+          },
+          "branch": {
+            "type": "string",
+            "enum": ["greeting", "fork", "work", "study", "hometown_home"]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 5
+          },
+          "gentle_probe": {
+            "type": ["string", "null"],
+            "minLength": 4
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["draft", "ai_checked", "expert_approved", "archived"]
+          },
+          "tts_audio_key": {
+            "type": ["string", "null"],
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "transitionTargets": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "greeting",
+          "fork",
+          "work",
+          "study",
+          "hometown_home",
+          "topic_ladder"
+        ]
+      }
+    },
+    "forkOutcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["next_sequence", "max_branch_questions", "rule"],
+      "properties": {
+        "next_sequence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": ["work", "study", "hometown_home", "topic_ladder"]
+          }
+        },
+        "max_branch_questions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "max_clarification_retries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 10
+        }
+      }
+    },
+    "skipSlotRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["skip_question_ids", "rule"],
+      "properties": {
+        "skip_question_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 3
+          }
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 10
+        }
+      }
+    }
+  }
+}

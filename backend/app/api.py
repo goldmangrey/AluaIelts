@@ -16,6 +16,7 @@ from app.modules.practice.router import router as practice_router
 from app.modules.progress.router import router as progress_router
 from app.modules.reading.router import router as reading_router
 from app.modules.registration.router import router as registration_router
+from app.modules.speaking.router import router as speaking_router
 from app.modules.student_model.router import router as student_model_router
 from app.modules.study.router import router as study_router
 from app.modules.users.router import router as users_router
@@ -27,6 +28,7 @@ api_router = APIRouter()
 api_router.include_router(practice_router)
 api_router.include_router(writing_router)
 api_router.include_router(registration_router)
+api_router.include_router(speaking_router)
 api_router.include_router(reading_router)
 api_router.include_router(listening_router)
 api_router.include_router(study_router)

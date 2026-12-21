@@ -119,6 +119,38 @@ class Settings(BaseSettings):
         default="/opt/alua/shared/listening/audio", validation_alias="LISTENING_AUDIO_ROOT"
     )
 
+    # Speaking V1 local prototype settings (development-only).
+    groq_api_key: str | None = Field(default=None, repr=False, validation_alias="GROQ_API_KEY")
+    groq_stt_model: str = Field(
+        default="whisper-large-v3-turbo", validation_alias="GROQ_STT_MODEL"
+    )
+    gemini_api_key: str | None = Field(default=None, repr=False, validation_alias="GEMINI_API_KEY")
+    gemini_speaking_model: str = Field(
+        default="gemini-2.5-flash-lite", validation_alias="GEMINI_SPEAKING_MODEL"
+    )
+    google_tts_api_key: str | None = Field(
+        default=None, repr=False, validation_alias="GOOGLE_TTS_API_KEY"
+    )
+    google_tts_use_adc: bool = Field(default=True, validation_alias="GOOGLE_TTS_USE_ADC")
+    speaking_tts_voice: str = Field(
+        default="en-GB-Chirp3-HD-Aoede", validation_alias="SPEAKING_TTS_VOICE"
+    )
+    speaking_tts_cache_dir: str = Field(
+        default="/tmp/alua-speaking-tts-cache", validation_alias="SPEAKING_TTS_CACHE_DIR"
+    )
+    speaking_session_ttl_seconds: int = Field(
+        default=1800, ge=60, le=7200, validation_alias="SPEAKING_SESSION_TTL_SECONDS"
+    )
+    speaking_max_turns: int = Field(
+        default=25, ge=5, le=50, validation_alias="SPEAKING_MAX_TURNS"
+    )
+    speaking_max_audio_bytes: int = Field(
+        default=10 * 1024 * 1024,
+        ge=1024,
+        le=25 * 1024 * 1024,
+        validation_alias="SPEAKING_MAX_AUDIO_BYTES",
+    )
+
     @model_validator(mode="after")
     def ai_cache_defaults(self):
         base = (

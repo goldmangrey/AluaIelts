@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://alua.study/schemas/speaking_v1/topic_ladder.schema.json",
+  "title": "Alua Speaking V1 Topic Ladder",
+  "description": "Schema for versioned adaptive topic ladder files in Alua Speaking V1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ladder_id",
+    "title",
+    "version",
+    "status",
+    "source",
+    "anti_collision_tags",
+    "entry_bridge",
+    "questions"
+  ],
+  "properties": {
+    "ladder_id": {
+      "type": "string",
+      "pattern": "^[0-9]{2}_[a-z0-9_]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "ai_checked", "expert_approved", "archived"]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin_type", "notes", "verified_official"],
+      "properties": {
+        "origin_type": {
+          "type": "string",
+          "enum": [
+            "original_authored",
+            "inspired_by_reported_topics",
+            "official_sample_verified"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 10
+        },
+        "verified_official": {
+          "type": "boolean"
+        }
+      }
+    },
+    "anti_collision_tags": {
+      "type": "array",
+      "minItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9_]+$"
+      }
+    },
+    "entry_bridge": {
+      "type": "string",
+      "minLength": 10
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "ladder_id",
+          "task_type",
+          "cognitive_fn",
+          "elicitable_skills",
+          "text",
+          "gentle_probe",
+          "tts_audio_key",
+          "version",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+_q[0-9]{2}$"
+          },
+          "ladder_id": {
+            "type": "string",
+            "pattern": "^[0-9]{2}_[a-z0-9_]+$"
+          },
+          "task_type": {
+            "type": "string",
+            "enum": [
+              "personal_brief",
+              "personal_explain",
+              "extended_monologue",
+              "abstract_argument"
+            ]
+          },
+          "cognitive_fn": {
+            "type": "string",
+            "enum": [
+              "describe",
+              "reason",
+              "compare",
+              "narrate",
+              "speculate",
+              "evaluate"
+            ]
+          },
+          "elicitable_skills": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "habitual_present",
+                "personal_preference",
+                "everyday_lexis",
+                "basic_cohesion",
+                "giving_reasons",
+                "past_narration",
+                "past_present_comparison",
+                "sustained_discourse",
+                "story_structure",
+                "descriptive_detail",
+                "reflective_evaluation",
+                "contrasting_perspectives",
+                "hedging_and_nuance",
+                "future_speculation",
+                "cause_and_effect",
+                "abstract_lexis",
+                "conditional_hypothetical",
+                "societal_evaluation"
+              ]
+            }
+          },
+          "text": {
+            "type": "string",
+            "minLength": 5
+          },
+          "gentle_probe": {
+            "type": "string",
+            "minLength": 4
+          },
+          "tts_audio_key": {
+            "type": ["string", "null"],
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["draft", "ai_checked", "expert_approved", "archived"]
+          }
+        }
+      }
+    }
+  }
+}

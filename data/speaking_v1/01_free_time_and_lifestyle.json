@@ -1,0 +1,252 @@
+{
+  "ladder_id": "01_free_time_and_lifestyle",
+  "title": "Free Time and Lifestyle",
+  "version": "1.0.0",
+  "status": "draft",
+  "source": {
+    "origin_type": "original_authored",
+    "notes": "Independently authored original spoken prompts inspired by common IELTS-style themes around free time, routines, and lifestyle balance. Not copied from official IELTS publications or third-party test banks.",
+    "verified_official": false
+  },
+  "anti_collision_tags": [
+    "free_time",
+    "hobbies",
+    "weekends",
+    "daily_routine",
+    "relaxation",
+    "work_life_balance",
+    "leisure_habits"
+  ],
+  "entry_bridge": "Thanks for sharing that! Shifting gears a little to your everyday life and free time —",
+  "questions": [
+    {
+      "id": "free_time_q01",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "personal_brief",
+      "cognitive_fn": "describe",
+      "elicitable_skills": [
+        "habitual_present",
+        "everyday_lexis",
+        "personal_preference"
+      ],
+      "text": "When you finish everything you have to do for the day, how do you usually like to unwind?",
+      "gentle_probe": "Do you tend to do something quiet at home, or head out for a bit?",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q02",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "personal_brief",
+      "cognitive_fn": "describe",
+      "elicitable_skills": [
+        "habitual_present",
+        "everyday_lexis",
+        "basic_cohesion"
+      ],
+      "text": "What does a good weekend usually look like for you?",
+      "gentle_probe": "Do you like keeping it planned out, or just seeing how you feel?",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q03",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "personal_brief",
+      "cognitive_fn": "narrate",
+      "elicitable_skills": [
+        "past_narration",
+        "everyday_lexis",
+        "basic_cohesion"
+      ],
+      "text": "Have you picked up any new hobby or interest over the past year?",
+      "gentle_probe": "And if not, is there a hobby you've been wanting to try — or if you did, what sparked your interest?",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q04",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "personal_explain",
+      "cognitive_fn": "compare",
+      "elicitable_skills": [
+        "personal_preference",
+        "giving_reasons",
+        "contrasting_perspectives"
+      ],
+      "text": "Do you usually recharge better by spending time on your own or being around other people?",
+      "gentle_probe": "What is it about that setting that helps you feel rested?",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q05",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "personal_explain",
+      "cognitive_fn": "reason",
+      "elicitable_skills": [
+        "giving_reasons",
+        "cause_and_effect",
+        "basic_cohesion"
+      ],
+      "text": "What makes it hard for you to protect your personal time during a busy week?",
+      "gentle_probe": "Is there one habit or obligation that tends to eat into your evenings?",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q06",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "personal_explain",
+      "cognitive_fn": "compare",
+      "elicitable_skills": [
+        "past_present_comparison",
+        "past_narration",
+        "descriptive_detail"
+      ],
+      "text": "How have your favourite ways to relax changed compared to when you were younger?",
+      "gentle_probe": "What used to excite you back then that feels different now?",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q07",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "personal_explain",
+      "cognitive_fn": "evaluate",
+      "elicitable_skills": [
+        "reflective_evaluation",
+        "giving_reasons",
+        "everyday_lexis"
+      ],
+      "text": "Do you feel that screens and phones help you switch off, or do they actually make it harder to rest?",
+      "gentle_probe": "Can you think of a moment when stepping away from your phone felt good?",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q08",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "personal_explain",
+      "cognitive_fn": "speculate",
+      "elicitable_skills": [
+        "conditional_hypothetical",
+        "future_speculation",
+        "personal_preference"
+      ],
+      "text": "If you suddenly had an extra free afternoon every week, how would you use it?",
+      "gentle_probe": "Would you put it toward a personal project, health, or pure rest?",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q09",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "extended_monologue",
+      "cognitive_fn": "narrate",
+      "elicitable_skills": [
+        "sustained_discourse",
+        "story_structure",
+        "past_narration",
+        "descriptive_detail",
+        "reflective_evaluation"
+      ],
+      "text": "I'd love to hear a longer story from you now — take a few seconds to think if you need to. Could you tell me about a day off or a short break that left you feeling genuinely recharged? You could share where you were, what you spent your time doing, and why it stood out from an ordinary day.",
+      "gentle_probe": "No rush at all — start with where you were and what made that day feel different.",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q10",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "extended_monologue",
+      "cognitive_fn": "describe",
+      "elicitable_skills": [
+        "sustained_discourse",
+        "descriptive_detail",
+        "giving_reasons",
+        "reflective_evaluation"
+      ],
+      "text": "Whenever you're ready — feel free to pause and gather your thoughts — tell me about an activity or regular habit that plays an important role in your lifestyle. You might describe how you got into it, what it looks like in practice, and how it affects your mood or energy.",
+      "gentle_probe": "Take your time — even a simple daily ritual like walking, cooking, or reading works great.",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q11",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "abstract_argument",
+      "cognitive_fn": "compare",
+      "elicitable_skills": [
+        "contrasting_perspectives",
+        "past_present_comparison",
+        "abstract_lexis"
+      ],
+      "text": "Looking beyond your own routine, how do you think the way people spend their downtime today differs from twenty or thirty years ago?",
+      "gentle_probe": "Has convenience made leisure richer, or more passive?",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q12",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "abstract_argument",
+      "cognitive_fn": "reason",
+      "elicitable_skills": [
+        "cause_and_effect",
+        "abstract_lexis",
+        "hedging_and_nuance"
+      ],
+      "text": "Why do so many adults feel guilty about doing nothing, even when they genuinely need rest?",
+      "gentle_probe": "Do you think workplace culture or social expectations play a bigger role?",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q13",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "abstract_argument",
+      "cognitive_fn": "evaluate",
+      "elicitable_skills": [
+        "societal_evaluation",
+        "contrasting_perspectives",
+        "hedging_and_nuance",
+        "abstract_lexis"
+      ],
+      "text": "Should employers and governments actively protect people's leisure time with stricter limits on working hours, or should that balance be left to individuals?",
+      "gentle_probe": "How might formal limits affect people in demanding jobs compared to those who prefer flexible extra income?",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    },
+    {
+      "id": "free_time_q14",
+      "ladder_id": "01_free_time_and_lifestyle",
+      "task_type": "abstract_argument",
+      "cognitive_fn": "speculate",
+      "elicitable_skills": [
+        "future_speculation",
+        "cause_and_effect",
+        "hedging_and_nuance",
+        "abstract_lexis"
+      ],
+      "text": "As automation and flexible schedules become more common, how might people's relationship with work and leisure evolve over the next decade?",
+      "gentle_probe": "Do you imagine people actually having more free time, or filling it with new kinds of busyness?",
+      "tts_audio_key": null,
+      "version": "1.0.0",
+      "status": "draft"
+    }
+  ]
+}
