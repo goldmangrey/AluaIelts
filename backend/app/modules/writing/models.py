@@ -1,6 +1,14 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.models import Base, JSONDocument
@@ -32,3 +40,16 @@ class WritingAttemptRow(Base):
     ai_lease: Mapped[str | None] = mapped_column(String(36), nullable=True)
     ai_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ai_calls: Mapped[int] = mapped_column(Integer, default=0)
+    ai_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WritingAssessmentRunRow(Base):
+    """Writing-only cost reservations. No essay or provider output is stored here."""
+
+    __tablename__ = "writing_assessment_runs"
+    __table_args__ = (CheckConstraint("calls BETWEEN 0 AND 2", name="writing_run_calls_range"),)
+    lease: Mapped[str] = mapped_column(String(36), primary_key=True)
+    attempt_id: Mapped[str] = mapped_column(ForeignKey("writing_attempts.id"), index=True)
+    owner: Mapped[str] = mapped_column(ForeignKey("learner_profiles.learner_id"), index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    calls: Mapped[int] = mapped_column(Integer)

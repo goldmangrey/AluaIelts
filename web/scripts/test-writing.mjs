@@ -28,9 +28,9 @@ function load(file){if(modules.has(file))return modules.get(file);const exports=
 
  fs.writeFileSync(temp+'/src/lib/firebase/client.ts',`import type {Auth} from 'firebase/auth';export function firebaseConfigured(){return true}export async function getFirebaseAuth():Promise<Auth>{throw Error('QA only')}export async function getIdToken(){return ${JSON.stringify(fixture.token)}}`);
  fs.writeFileSync(temp+'/src/features/auth/session.ts',`'use client';import {useSyncExternalStore} from 'react';const initial={status:'loading' as const,user:null,profile:null,generation:0};const ready={status:'ready' as const,user:{uid:${JSON.stringify(fixture.uid)},email:null},profile:null,generation:1};export function useSession(){return useSyncExternalStore(()=>()=>{},()=>ready,()=>initial)}export async function prepareGoogleAuth(){return async()=>{}}export async function retrySession(){}export async function logout(){}export async function authenticate(){}export function rejectSession(){}`);
- ui=spawn(process.execPath,[req.resolve('next/dist/bin/next'),'dev','--webpack','--hostname','127.0.0.1','--port','3339'],{cwd:temp,env:{...process.env,NEXT_PUBLIC_API_BASE_URL:process.env.NEXT_PUBLIC_API_BASE_URL},stdio:['ignore','pipe','pipe']});ui.stdout.on('data',d=>{if(native)fs.appendFileSync('/tmp/alua-writing-native.log',d)});ui.stderr.on('data',d=>{if(native)fs.appendFileSync('/tmp/alua-writing-native.log',d)});
+ ui=spawn(process.execPath,[req.resolve('next/dist/bin/next'),'dev','--webpack','--hostname','127.0.0.1','--port','3339'],{cwd:temp,env:Object.fromEntries(Object.entries({...process.env,CI:'1'}).filter(([key])=>['PATH','HOME','TMPDIR','PLAYWRIGHT_BROWSERS_PATH','NEXT_PUBLIC_API_BASE_URL','CI','NEXT_TELEMETRY_DISABLED'].includes(key))),stdio:['ignore','pipe','pipe']});ui.stdout.on('data',d=>{if(native)fs.appendFileSync('/tmp/alua-writing-native.log',d)});ui.stderr.on('data',d=>{if(native)fs.appendFileSync('/tmp/alua-writing-native.log',d)});
  for(let n=0;n<150;n++){try{if((await fetch('http://127.0.0.1:3339')).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));if(n===149)throw Error('UI unavailable');}
- const engines=live?[['live-desktop',chromium,{width:1366,height:900}]]:[['desktop',chromium,{width:1366,height:900}],['mobile',webkit,{width:390,height:844}]];
+ const engines=live?[['live-desktop',chromium,{width:1366,height:900}]]:[['desktop',chromium,{width:1440,height:900}],['mobile',webkit,{width:390,height:844}]];
  for(const [name,engine,viewport]of engines){const browser=await engine.launch();try{
   const context=await browser.newContext({viewport,colorScheme:'dark'}),page=await context.newPage();page.setDefaultTimeout(30000);let uiFailure;const errors=[];page.on('pageerror',e=>errors.push(e.message));
   if(!native)await page.route('**/api/writing/assess',async r=>{routeCalls++;if(uiFailure)return r.fulfill(uiFailure);const request=r.request();const response=await handler(new Request(request.url(),{method:'POST',headers:request.headers(),body:request.postData()}));await r.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()})});
@@ -53,15 +53,36 @@ function load(file){if(modules.has(file))return modules.get(file);const exports=
     uiFailure={status:502,json:{error:{code:'writing_invalid_response',kind:'invalid_response',source:'provider',retryable:true}}};await retry.click();await expect(page.getByText('AI could not prepare a reliable assessment. Your essay is saved.')).toBeVisible();
     uiFailure={status:429,headers:{'Retry-After':'2'},json:{error:{code:'writing_provider_rate_limited',kind:'rate_limited',source:'provider',retryable:true}}};await retry.click();await expect(retry).toBeDisabled();await page.screenshot({path:output+'/'+name+'-rate-limited.png'});const requests=routeCalls;await page.reload();await expect(page.getByText('AI review is temporarily unavailable because of a request limit. Your essay is saved.')).toBeVisible();expect(routeCalls).toBe(requests);await expect(retry).toBeEnabled({timeout:5000});uiFailure=undefined;
    }
-   failed=false;await page.waitForTimeout(2100);await retry.click();}
+   failed=false;await expect(retry).toBeEnabled({timeout:35000});await retry.click();}
   const band=page.locator('strong').filter({hasText:/^[1-9](?:\.\d)?$/});
   if(live){try{await expect(band).toBeVisible({timeout:80000})}catch{modelCalls=calls();results.push({name,valid:false,modelCalls});break;}}
   else await expect(band).toHaveText('6.0');
   const saved=await (await page.request.get(process.env.NEXT_PUBLIC_API_BASE_URL+'/writing/attempts/'+page.url().split('/').at(-2),{headers:{authorization:'Bearer '+fixture.token}})).json();expect(saved.assessment).toBeTruthy();
   console.log('Writing QA result',name);modelCalls=calls();const before=modelCalls;await page.reload();await expect(band).toBeVisible();expect(calls()).toBe(before);
   await page.getByRole('button',{name:'Review mistakes',exact:true}).click();if(saved.assessment.issues.length){await page.locator('button[data-kind]').first().click();await expect(page.getByRole('heading',{name:'Better version',exact:true})).toBeVisible();}
-  await page.screenshot({path:output+'/'+name+'-result.png',fullPage:false});
+  await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:output+'/'+name+'-result.png',fullPage:false});
   const cached=await handler(new Request('http://127.0.0.1:3339/api/writing/assess',{method:'POST',headers:{authorization:'Bearer '+fixture.token,'Content-Type':'application/json'},body:JSON.stringify({attempt_id:saved.id})}));console.log('Writing QA cached',cached.status);expect(cached.status).toBe(200);expect(calls()).toBe(before);
+  if(!live){
+   const currentURL=page.url(),beforeRecovery=routeCalls;
+   // Render recovery against synthetic saved states; this never starts inference.
+   const endpoint='**/api/alua/writing/attempts/'+saved.id;
+   let recoveryReads=0;
+   await page.route(endpoint,r=>{recoveryReads++;return r.fulfill({json:{...saved,assessment:null,ai_status:recoveryReads<3?'pending':'transport_error',recovery:{retryable:recoveryReads>=3,retry_at:recoveryReads<3?new Date(Date.now()+3000).toISOString():null}}})});
+   await page.reload();await expect(page.getByRole('button',{name:'Check saved result',exact:true})).toBeVisible();
+   await page.screenshot({path:output+'/'+name+'-pending.png'});
+   await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeEnabled({timeout:15000});expect(routeCalls).toBe(beforeRecovery);
+   await page.screenshot({path:output+'/'+name+'-recovered.png'});
+   const failureKey=JSON.stringify(['alua:writing:failure:v1',fixture.uid,saved.id]);
+   await page.evaluate(key=>sessionStorage.setItem(key,JSON.stringify({expires:Date.now()+60000,failure:{kind:'rate_limited',source:'application',retryable:true,retryAt:Date.now()+4000}})),failureKey);
+   await page.reload();await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeDisabled();
+   await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeEnabled({timeout:6000});
+   await page.evaluate(key=>sessionStorage.setItem(key,JSON.stringify({expires:Date.now()+60000,failure:{kind:'rate_limited',source:'application',retryable:false,attemptLimit:true}})),failureKey);
+   await page.reload();await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeEnabled();
+   expect(routeCalls).toBe(beforeRecovery);
+
+   await page.unroute(endpoint);await page.goto(currentURL);await expect(band).toBeVisible();
+   const tab=await context.newPage();await tab.goto(currentURL);await expect(tab.locator('strong').filter({hasText:/^[1-9](?:\.\d)?$/})).toBeVisible();expect(routeCalls).toBe(beforeRecovery);await tab.close();
+  }
   console.log('Writing QA retake',name);await page.getByRole('button',{name:'Try again on this topic',exact:true}).click();await expect(page.getByLabel('Your essay',{exact:true})).toHaveValue('');
   await page.getByLabel('Your essay',{exact:true}).fill('Second version saved.');await expect(page.locator('#save-status')).toHaveText('All changes saved');await page.goto('http://127.0.0.1:3339/writing#topic='+targetTask.topic_id);await taskCard().click();await expect(page.getByLabel('Your essay',{exact:true})).toHaveValue('Second version saved.');
   if(!live&&name==='desktop'){await page.getByLabel('Your essay',{exact:true}).fill(fixture.essay+'\n\nThis revision includes an additional practical example.');await page.getByRole('button',{name:'Submit for AI Review',exact:true}).click();await expect(page).toHaveURL(/\/results$/,{timeout:30000});await expect(band).toHaveText('6.0');await page.getByLabel('Compare with a previous attempt',{exact:true}).selectOption(saved.id);await expect(page.getByLabel('Compare with a previous attempt',{exact:true})).toHaveValue(saved.id);}

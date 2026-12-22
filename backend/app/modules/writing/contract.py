@@ -2,6 +2,7 @@
 
 import math
 import re
+import unicodedata
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -12,7 +13,9 @@ CRITERIA = ("task_response", "coherence_cohesion", "lexical_resource", "grammar"
 
 
 def words(text):
-    return len(re.findall(r"[^\W_]+(?:['’\-][^\W_]+)*", text, re.UNICODE))
+    return len(
+        re.findall(r"[^\W_]+(?:['’\-][^\W_]+)*", unicodedata.normalize("NFC", text), re.UNICODE)
+    )
 
 
 class Strict(BaseModel):

@@ -20,8 +20,13 @@ from app.core.exceptions import (
 from app.db.database import get_database
 from app.modules.writing.bridge import verify_bridge
 from app.modules.writing.contract import validate_assessment, words
+from app.modules.writing.models import WritingAssessmentRunRow as Run
 from app.modules.writing.models import WritingAttemptRow as Attempt
 from app.modules.writing.models import WritingTaskRow as Task
+
+LEASE_SECONDS = 180
+RUN_CALLS = 2
+HOURLY_CALLS = 6
 
 
 def private(response: Response):
@@ -83,6 +88,8 @@ class Completion(BaseModel):
         ]
         | None
     ) = None
+    provider_calls: int | None = Field(default=None, ge=0, le=RUN_CALLS)
+    retry_after_seconds: int = Field(default=30, ge=0, le=86400)
     review: dict | None = None
     provider: str = Field(default="", max_length=32)
     model: str = Field(default="", max_length=128)
@@ -102,6 +109,14 @@ def own(s, uid, aid):
 
 
 def serial(a):
+    now = datetime.now(UTC)
+    pending = (
+        a.ai_status == "pending"
+        and a.ai_started_at is not None
+        and (a.ai_started_at + timedelta(seconds=LEASE_SECONDS) > now)
+    )
+    retry_at = a.ai_started_at + timedelta(seconds=LEASE_SECONDS) if pending else a.ai_retry_at
+    status = "transport_error" if a.ai_status == "pending" and not pending else a.ai_status
     return {
         k: getattr(a, k)
         for k in (
@@ -116,7 +131,14 @@ def serial(a):
             "assessment",
             "ai_status",
         )
-    } | {"task": a.task_snapshot}
+    } | {
+        "task": a.task_snapshot,
+        "ai_status": status,
+        "recovery": {
+            "retryable": a.assessment is None and a.status == "submitted" and not pending,
+            "retry_at": retry_at.isoformat() if retry_at and retry_at > now else None,
+        },
+    }
 
 
 @router.get("/tasks")
@@ -264,60 +286,41 @@ def claim(aid: UUID, identity: Identity):
         if a.status != "submitted":
             raise ConflictError("Submit an immutable essay first.")
         now = datetime.now(UTC)
-        if a.ai_status == "pending" and a.ai_started_at > now - timedelta(seconds=180):
+        if (
+            a.ai_status == "pending"
+            and a.ai_started_at
+            and (a.ai_started_at + timedelta(seconds=LEASE_SECONDS) > now)
+        ):
             raise ConflictError("Assessment is already running.", "assessment_pending")
+        if a.ai_retry_at and a.ai_retry_at > now:
+            return limited(a.ai_retry_at, now, "writing_retry_cooldown")
+        # Reserve two calls before inference, settle the actual count after completion.
+        # Crashes retain the reservation for one hour; they never create a lifetime lock.
         recent = list(
             s.scalars(
-                select(Attempt).where(
-                    Attempt.owner == identity.uid, Attempt.ai_started_at > now - timedelta(hours=1)
+                select(Run).where(
+                    Run.owner == identity.uid, Run.started_at > now - timedelta(hours=1)
                 )
             )
         )
-        if a.ai_calls >= 3:
-            return JSONResponse(
-                status_code=429,
-                headers={"Cache-Control": "private, no-store", "Vary": "Authorization"},
-                content={
-                    "error": {
-                        "code": "writing_attempt_limit",
-                        "source": "application",
-                        "kind": "rate_limited",
-                        "retryable": False,
-                    }
-                },
-            )
-        total = sum(x.ai_calls for x in recent)
-        if total >= 6:
-            # Preserve existing limits. Report only the actual expiry of this owner window.
+        total = sum(run.calls for run in recent)
+        if total + RUN_CALLS > HOURLY_CALLS:
             remaining = total
-            retry_at = now
-            for old in sorted(recent, key=lambda row: row.ai_started_at):
-                remaining -= old.ai_calls
-                retry_at = old.ai_started_at + timedelta(hours=1)
-                if remaining < 6:
-                    break
-            seconds = max(1, math.ceil((retry_at - now).total_seconds()))
-            return JSONResponse(
-                status_code=429,
-                headers={
-                    "Cache-Control": "private, no-store",
-                    "Retry-After": str(seconds),
-                    "Vary": "Authorization",
-                },
-                content={
-                    "error": {
-                        "code": "writing_rate_limited",
-                        "source": "application",
-                        "kind": "rate_limited",
-                        "retryable": True,
-                    }
-                },
-            )
+            for run in sorted(recent, key=lambda row: row.started_at):
+                remaining -= run.calls
+                if remaining + RUN_CALLS <= HOURLY_CALLS:
+                    return limited(run.started_at + timedelta(hours=1), now)
         a.ai_status, a.ai_lease, a.ai_started_at = "pending", str(uuid4()), now
-        a.ai_calls += 1
+        a.ai_calls += 1  # Legacy diagnostic counter, no longer a user entitlement limit.
+        a.ai_retry_at = None
+        s.add(
+            Run(lease=a.ai_lease, attempt_id=a.id, owner=a.owner, started_at=now, calls=RUN_CALLS)
+        )
         return {
             "cached": False,
             "failure_protocol": 1,
+            "recovery_protocol": 2,
+            "max_provider_calls": RUN_CALLS,
             "lease": a.ai_lease,
             "essay": a.essay,
             "task": a.task_snapshot,
@@ -329,13 +332,21 @@ def claim(aid: UUID, identity: Identity):
 @router.post("/attempts/{aid}/assessment/complete", dependencies=[Depends(verify_bridge)])
 def complete(aid: UUID, data: Completion, identity: Identity):
     with get_database().session() as s:
+        lock_owner(s, identity.uid)
         a = own(s, identity.uid, aid)
         if a.assessment:
             return serial(a)
-        if a.ai_lease != str(data.lease) or a.ai_status != "pending":
+        now = datetime.now(UTC)
+        if (
+            a.ai_lease != str(data.lease)
+            or a.ai_status != "pending"
+            or a.ai_started_at is None
+            or a.ai_started_at + timedelta(seconds=LEASE_SECONDS) <= now
+        ):
             raise ConflictError("Assessment lease expired.")
         if data.review is None:
-            a.ai_status = data.failure_kind or "AI_UNAVAILABLE"
+            a.ai_status = data.failure_kind or "provider_unavailable"
+            a.ai_retry_at = now + timedelta(seconds=max(30, data.retry_after_seconds))
         else:
             try:
                 review = validate_assessment(data.review, a.essay)
@@ -356,4 +367,28 @@ def complete(aid: UUID, data: Completion, identity: Identity):
                 "essay_version": a.version,
             }
             a.ai_status = "completed"
+        run = s.get(Run, str(data.lease))
+        if run is not None and data.provider_calls is not None:
+            run.calls = max(1 if data.review is not None else 0, data.provider_calls)
+        a.ai_lease = None
         return serial(a)
+
+
+def limited(retry_at, now, code="writing_rate_limited"):
+    seconds = max(1, math.ceil((retry_at - now).total_seconds()))
+    return JSONResponse(
+        status_code=429,
+        headers={
+            "Cache-Control": "private, no-store",
+            "Vary": "Authorization",
+            "Retry-After": str(seconds),
+        },
+        content={
+            "error": {
+                "code": code,
+                "source": "application",
+                "kind": "rate_limited",
+                "retryable": True,
+            }
+        },
+    )
