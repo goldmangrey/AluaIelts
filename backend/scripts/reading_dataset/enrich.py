@@ -157,6 +157,9 @@ def enrich_exam(e, k, base):
     from confirmed_hotfixes import apply_confirmed_hotfixes
 
     apply_confirmed_hotfixes(e, base)
+    from quality_repairs import apply_quality_repairs
+
+    apply_quality_repairs(e, k)
     e["source_references"][0]["pdf_pages"] = sorted(
         {n for p in e["passages"] for n in p["source_pages"]}
     )

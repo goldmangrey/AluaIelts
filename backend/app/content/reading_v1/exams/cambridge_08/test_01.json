@@ -1690,7 +1690,11 @@
             },
             {
               "label": "C",
-              "text": "their claims of a high success rate. Da solution to the problem posed by random guessing."
+              "text": "their claims of a high success rate."
+            },
+            {
+              "label": "D",
+              "text": "a solution to the problem posed by random guessing."
             },
             {
               "label": "E",
@@ -1698,7 +1702,11 @@
             },
             {
               "label": "F",
-              "text": "amore careful selection of subjects. Gs anéed to keep altering conditions."
+              "text": "a more careful selection of subjects."
+            },
+            {
+              "label": "G",
+              "text": "a need to keep altering conditions."
             }
           ],
           "content_blocks": [
@@ -1720,8 +1728,10 @@
               "A",
               "B",
               "C",
+              "D",
               "E",
-              "F"
+              "F",
+              "G"
             ],
             "reuse_allowed": false,
             "selection_count": null
@@ -1742,8 +1752,10 @@
                   "A",
                   "B",
                   "C",
+                  "D",
                   "E",
-                  "F"
+                  "F",
+                  "G"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1777,8 +1789,10 @@
                   "A",
                   "B",
                   "C",
+                  "D",
                   "E",
-                  "F"
+                  "F",
+                  "G"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1812,8 +1826,10 @@
                   "A",
                   "B",
                   "C",
+                  "D",
                   "E",
-                  "F"
+                  "F",
+                  "G"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1837,7 +1853,7 @@
               "number": 30,
               "group_id": "cambridge-08-test-01-p-3-g-27-30",
               "type": "matching_sentence_endings",
-              "prompt": "Recent autoganzfeld trials suggest that success rates will improve with\nA _ the discovery of a mechanism for telepathy.\nB the need to create a suitable environment for telepathy.\nC their claims of a high success rate.\nDa solution to the problem posed by random guessing.\nE the significance of the ganzfeld experiments.\nF amore careful selection of subjects.\nGs anéed to keep altering conditions.",
+              "prompt": "Recent autoganzfeld trials suggest that success rates will improve with",
               "answer_input_type": "single_select",
               "options": [],
               "constraints": {
@@ -1847,8 +1863,10 @@
                   "A",
                   "B",
                   "C",
+                  "D",
                   "E",
-                  "F"
+                  "F",
+                  "G"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null

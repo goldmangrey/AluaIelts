@@ -65,7 +65,7 @@ export class ListeningDraft {
   private edit(patch:Partial<typeof this.snapshot>){this.serial++;this.publish({...patch,status:"Saving on device…"});void this.persist().catch(()=>{});this.schedule(450);}
   changeAnswer(qid:string,value:string){if(!this.ready||!this.snapshot.storage||this.snapshot.submitting||this.snapshot.conflict||this.snapshot.otherTab)return;this.edit({answers:{...this.snapshot.answers,[qid]:value}});}
   changeState(patch:Partial<State>){if(!this.ready||!this.snapshot.storage||this.snapshot.submitting||this.snapshot.conflict||this.snapshot.otherTab)return;this.edit({state:{...this.snapshot.state,...patch}});}
-  private schedule(ms:number){if(this.stopped||this.snapshot.conflict||this.snapshot.otherTab||this.failures>=5)return;clearTimeout(this.timer);this.timer=setTimeout(()=>{void this.flush().catch(()=>{});},ms);}
+  private schedule(ms:number){if(this.stopped||this.snapshot.conflict||this.snapshot.otherTab)return;clearTimeout(this.timer);this.timer=setTimeout(()=>{void this.flush().catch(()=>{});},ms);}
   private merge(remote:Attempt){
     if(remote.id!==this.initial.id||remote.content_hash!==this.initial.content_hash)throw Error("Attempt identity changed");
     const answers={...remote.answers};let conflict=remote.status==='submitted';
@@ -80,7 +80,7 @@ export class ListeningDraft {
   resolve(local:boolean){const remote=this.snapshot.conflict;if(!remote||remote.status==='submitted')return;this.base=remote;this.pending=undefined;this.submitBody=undefined;this.frozen=undefined;this.serial++;this.publish({answers:local?this.snapshot.answers:{...remote.answers},conflict:null,submitting:false});void this.persist().then(()=>this.flush()).catch(()=>{});}
   flush=async():Promise<void>=>{
     clearTimeout(this.timer);
-    if(this.flight)return this.flight;
+    if(this.flight){await this.flight;if(this.pending||this.serial>this.savedSerial)return this.flush();return;}
     if(!this.ready||!this.snapshot.storage||this.snapshot.otherTab||this.snapshot.conflict||this.stopped)throw Error("Draft is not ready for safe saving");
     const flight=this.work();this.flight=flight;try{await flight;}finally{if(this.flight===flight)this.flight=undefined;this.publish({});}
   };
@@ -112,7 +112,7 @@ export class ListeningDraft {
         this.publish({submitting:false,status:"Submit rejected · Answers retained; edit or retry Finish"});await this.persist();throw error;
       }
       if(this.submitBody&&error instanceof ApiError&&error.status===409){const remote=await this.getRemote();this.submitBody=undefined;this.merge(remote);this.publish({submitting:false,status:"Conflict · Review final answers"});await this.persist();}
-      else{this.failures++;this.publish({status:this.snapshot.submitting?"Submission not confirmed · Retry":this.snapshot.storage?"Offline — saved on device":"Save failed"});if(!this.snapshot.submitting)this.schedule(Math.min(16000,1000*2**this.failures));}
+      else{this.failures++;this.publish({status:this.snapshot.submitting?"Submission not confirmed · Retry":this.snapshot.storage?"Offline — saved on device":"Save failed"});if(!this.snapshot.submitting)this.schedule(Math.max(this.failures>=5?30000:Math.min(16000,1000*2**this.failures),error instanceof ApiError?Math.min(2147000000,(error.retryAfterSeconds??0)*1000):0));}
       throw error;
     }
   }

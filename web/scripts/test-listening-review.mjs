@@ -8,7 +8,7 @@ import {spawn} from 'node:child_process';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),require=createRequire(import.meta.url);
 let server,launch,nudgeRetried=false,serverLog='';
 const sandbox=await mkdtemp(join(tmpdir(),'alua-listening-review-'));
-const env={...process.env,ALUA_REVIEW_TEST_APP:sandbox,NEXT_PUBLIC_API_BASE_URL:'http://127.0.0.1:3312/api/v1'};
+const env={...Object.fromEntries(Object.entries(process.env).filter(([k])=>['PATH','HOME','TMPDIR','LANG','LC_ALL','PLAYWRIGHT_BROWSERS_PATH'].includes(k)||k.startsWith('ALUA_REVIEW_'))),CI:'1',NEXT_TELEMETRY_DISABLED:'1',ALUA_REVIEW_TEST_APP:sandbox,NEXT_PUBLIC_API_BASE_URL:'http://127.0.0.1:3312/api/v1'};
 for(const name of Object.keys(env))if(name.startsWith('NEXT_PUBLIC_FIREBASE'))env[name]='';
 async function file(name,text){const path=join(sandbox,name);await mkdir(dirname(path),{recursive:true});await writeFile(path,text);}
 try {

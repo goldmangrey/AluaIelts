@@ -47,7 +47,7 @@ def apply_repairs(exam):
                 continue
             target = targets[target_id]
             original = target["content"] if kind == "passages" else target
-            if fingerprint(original) != row["expected_sha256"]:
+            if fingerprint(original) not in {row["expected_sha256"], row.get("regenerated_sha256")}:
                 raise ValueError("Repair target changed; recheck PDF: " + target_id)
             if not set(row["set"]).issubset(allowed):
                 raise ValueError("Unsupported repair field: " + target_id)
@@ -62,7 +62,7 @@ def apply_repairs(exam):
         if row["group_id"].startswith(exam["id"] + "-p-"):
             group = groups[row["group_id"]]
             passage = next(p for p in passages.values() if group in p["question_groups"])
-            if (fingerprint(group) != row["expected_group_sha256"]
+            if (fingerprint(group) not in {row["expected_group_sha256"], row.get("quality_group_sha256")}
                     or fingerprint(passage["content"]) != row["expected_content_sha256"]):
                 raise ValueError("Source review is stale: " + row["group_id"])
 

@@ -24,6 +24,7 @@ def normalize(value: str, rules: list[str]) -> str:
         raise TypeError("Answers must be strings")
     if "unicode_nfkc" in rules:
         value = unicodedata.normalize("NFKC", value)
+        value = value.translate(str.maketrans({"–": "-", "—": "-", "−": "-", "‐": "-", "‑": "-"}))
     if "normalize_apostrophe" in rules:
         value = value.translate(str.maketrans({"’": "'", "‘": "'", "ʼ": "'"}))
     if "casefold" in rules:
@@ -35,6 +36,20 @@ def normalize(value: str, rules: list[str]) -> str:
     if "numeric_thousands_separator" in rules:
         value = re.sub(r"(?<=\d),(?=\d{3}(?:\D|$))", "", value)
     return value
+
+
+def accepted_forms(key: dict) -> set[str]:
+    """Finite, explicit forms shared by runtime constraints and the scorer."""
+    if key["grading"]["mode"] != "unordered_parts":
+        return set(key["accepted_answers"])
+    import itertools
+
+    return {
+        separator.join(order)
+        for combination in itertools.product(*key["grading"]["parts"])
+        for order in itertools.permutations(combination)
+        for separator in [" ", " and ", " & ", " + ", ", "]
+    }
 
 
 def grade_exam(exam: dict, key: dict, responses: dict[str, str], *, allow_unreleased=False) -> dict:
@@ -63,19 +78,7 @@ def grade_exam(exam: dict, key: dict, responses: dict[str, str], *, allow_unrele
         if not group:
             rules = k["normalization_rules"]
             v = normalize(responses.get(qid, ""), rules)
-            if k["grading"]["mode"] == "unordered_parts":
-                import itertools
-
-                allowed = set()
-                for combination in itertools.product(*k["grading"]["parts"]):
-                    for order in itertools.permutations(combination):
-                        for separator in [" ", " and ", " & ", " + ", ", "]:
-                            allowed.add(normalize(separator.join(order), rules))
-                scored[qid] = int(bool(v) and v in allowed)
-            else:
-                scored[qid] = int(
-                    bool(v) and v in {normalize(a, rules) for a in k["accepted_answers"]}
-                )
+            scored[qid] = int(bool(v) and v in {normalize(a, rules) for a in accepted_forms(k)})
             continue
         if group["id"] in seen:
             continue

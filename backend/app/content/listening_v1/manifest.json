@@ -1182,7 +1182,8 @@
   "generator_sha256": {
     "image_repairs.json": "ef0eb861965b7d7575f01bb924afb5e3ca07cfb4b2a71c6d46ed678b9cb1b597",
     "image_repairs.py": "a25ac3c8cf0e82de6c8394197d14c9db3d2c52cc7842604e9355ce9190aad00b",
-    "importer.py": "28b31ea3f06e3fae3f517141db353a6128b0c71566b658116de5d3e491c1c786",
+    "importer.py": "ff2c5d1c8d9a0bab73ff3d5381a557e75ba6ca082105ca777263a66e8a9ee936",
+    "quality_repairs.py": "0df4f007e3806cdedbafe95f64366da4cab4083fda978bfa33a747c4591abdab",
     "repair_images.py": "7ff78a6d539d2bf85f682ae69d1e3b2d66bfdfc9211d1cdf829c18df61fad879",
     "report.py": "42d7e2cf902f1799c6d3fcf96a0780bfa044281c8e61a3a863a4350e8076bc09",
     "report_source_fidelity.py": "d5b3ddf6d80d87c04a18631ecdee7b3fa1a9a0080159ab35a643bd87984a9e2a",
@@ -1201,5 +1202,7 @@
     "listening_exam.schema.json": "77c599321fbbc33b4d97d3b09dda80321b0621bd9e72f75ef40b2a0e2989c829",
     "listening_private_key.schema.json": "735943f6f43b42ff50c9e0ffd47c4253fb5216a15292d8b8b9b28050e8ba7900"
   },
-  "visual_materials_sha256": "3e1eaeb68497434066a0b4929c93e69b666637d2dec6c42135ccd92f2989713e"
+  "visual_materials_sha256": "3e1eaeb68497434066a0b4929c93e69b666637d2dec6c42135ccd92f2989713e",
+  "quality_revision": "083518c665ba99f950af93013033d0e3dce8ac42f4cbad5125cd466d9d51c65b",
+  "quality_rules_sha256": "34a465deb803d590bb9042cf01fb2cdff5ab5199b7f5ea5349a47a743a95f60d"
 }

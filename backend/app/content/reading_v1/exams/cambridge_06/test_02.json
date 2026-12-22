@@ -1664,12 +1664,36 @@
           ],
           "options": [
             {
+              "label": "A",
+              "text": "may cause heart disease."
+            },
+            {
               "label": "B",
-              "text": "c"
+              "text": "can be helped by hormone treatment."
+            },
+            {
+              "label": "C",
+              "text": "may cause rises in levels of stress hormones."
+            },
+            {
+              "label": "D",
+              "text": "have cost the United States government more than $200 billion."
             },
             {
               "label": "E",
-              "text": "Fr"
+              "text": "may help prevent mental decline."
+            },
+            {
+              "label": "F",
+              "text": "may get stronger at night."
+            },
+            {
+              "label": "G",
+              "text": "allow old people to be more independent."
+            },
+            {
+              "label": "H",
+              "text": "can reduce stress in difficult situations."
             }
           ],
           "content_blocks": [
@@ -1719,8 +1743,14 @@
             "max_words": null,
             "allow_number": false,
             "allowed_values": [
+              "A",
               "B",
-              "E"
+              "C",
+              "D",
+              "E",
+              "F",
+              "G",
+              "H"
             ],
             "reuse_allowed": false,
             "selection_count": null
@@ -1731,15 +1761,21 @@
               "number": 23,
               "group_id": "cambridge-06-test-02-p-2-g-23-26",
               "type": "matching_sentence_endings",
-              "prompt": "Questions 23-26\n\nComplete each sentence with the correct ending, A-H, below.\n\nWrite the correct letter, A-H, in boxes 23-26 on your answer sheet.\n\nHome medical aids\nRegular amounts of exercise\nFeelings of control over life\n\nFeelings of loneliness\n\nmay cause heart disease.\n\ncan be helped by hormone treatment.\n\nmay cause rises in levels of stress hormones.\n\nhave cost the United States government more than $200 billion.\nmay help prevent mental decline.\n\nmay get stronger at night.\n\nallow old people to be more independent.\n\ncan reduce stress in difficult situations,\n\nA\nB\nc\nD\nE\nFr\nG\nH",
+              "prompt": "Home medical aids",
               "answer_input_type": "single_select",
               "options": [],
               "constraints": {
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
+                  "A",
                   "B",
-                  "E"
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G",
+                  "H"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1763,15 +1799,21 @@
               "number": 24,
               "group_id": "cambridge-06-test-02-p-2-g-23-26",
               "type": "matching_sentence_endings",
-              "prompt": "Questions 23-26\n\nComplete each sentence with the correct ending, A-H, below.\n\nWrite the correct letter, A-H, in boxes 23-26 on your answer sheet.\n\nHome medical aids\nRegular amounts of exercise\nFeelings of control over life\n\nFeelings of loneliness\n\nmay cause heart disease.\n\ncan be helped by hormone treatment.\n\nmay cause rises in levels of stress hormones.\n\nhave cost the United States government more than $200 billion.\nmay help prevent mental decline.\n\nmay get stronger at night.\n\nallow old people to be more independent.\n\ncan reduce stress in difficult situations,\n\nA\nB\nc\nD\nE\nFr\nG\nH",
+              "prompt": "Regular amounts of exercise",
               "answer_input_type": "single_select",
               "options": [],
               "constraints": {
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
+                  "A",
                   "B",
-                  "E"
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G",
+                  "H"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1795,15 +1837,21 @@
               "number": 25,
               "group_id": "cambridge-06-test-02-p-2-g-23-26",
               "type": "matching_sentence_endings",
-              "prompt": "Questions 23-26\n\nComplete each sentence with the correct ending, A-H, below.\n\nWrite the correct letter, A-H, in boxes 23-26 on your answer sheet.\n\nHome medical aids\nRegular amounts of exercise\nFeelings of control over life\n\nFeelings of loneliness\n\nmay cause heart disease.\n\ncan be helped by hormone treatment.\n\nmay cause rises in levels of stress hormones.\n\nhave cost the United States government more than $200 billion.\nmay help prevent mental decline.\n\nmay get stronger at night.\n\nallow old people to be more independent.\n\ncan reduce stress in difficult situations,\n\nA\nB\nc\nD\nE\nFr\nG\nH",
+              "prompt": "Feelings of control over life",
               "answer_input_type": "single_select",
               "options": [],
               "constraints": {
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
+                  "A",
                   "B",
-                  "E"
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G",
+                  "H"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1827,15 +1875,21 @@
               "number": 26,
               "group_id": "cambridge-06-test-02-p-2-g-23-26",
               "type": "matching_sentence_endings",
-              "prompt": "Questions 23-26\n\nComplete each sentence with the correct ending, A-H, below.\n\nWrite the correct letter, A-H, in boxes 23-26 on your answer sheet.\n\nHome medical aids\nRegular amounts of exercise\nFeelings of control over life\n\nFeelings of loneliness\n\nmay cause heart disease.\n\ncan be helped by hormone treatment.\n\nmay cause rises in levels of stress hormones.\n\nhave cost the United States government more than $200 billion.\nmay help prevent mental decline.\n\nmay get stronger at night.\n\nallow old people to be more independent.\n\ncan reduce stress in difficult situations,\n\nA\nB\nc\nD\nE\nFr\nG\nH",
+              "prompt": "Feelings of loneliness",
               "answer_input_type": "single_select",
               "options": [],
               "constraints": {
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
+                  "A",
                   "B",
-                  "E"
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G",
+                  "H"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1989,11 +2043,27 @@
           "options": [
             {
               "label": "A",
-              "text": "developed system of numbering An additional hand signal In seventh-century Europe, the ability to count to a certain number Thinking about numbers as concepts separate from physical objects Expressing number differently according to class of item was necessary in order to fulfil a civic role. was necessary when people began farming. was necessary for the development of arithmetic. persists in all societies, was used when the range of number words was restricted. can be traced back to early European languages."
+              "text": "was necessary in order to fulfil a civic role."
             },
             {
               "label": "B",
-              "text": "Cc"
+              "text": "was necessary when people began farming."
+            },
+            {
+              "label": "C",
+              "text": "was necessary for the development of arithmetic."
+            },
+            {
+              "label": "D",
+              "text": "persists in all societies."
+            },
+            {
+              "label": "E",
+              "text": "was used when the range of number words was restricted."
+            },
+            {
+              "label": "F",
+              "text": "can be traced back to early European languages."
             },
             {
               "label": "G",
@@ -2050,6 +2120,10 @@
             "allowed_values": [
               "A",
               "B",
+              "C",
+              "D",
+              "E",
+              "F",
               "G"
             ],
             "reuse_allowed": false,
@@ -2061,7 +2135,7 @@
               "number": 27,
               "group_id": "cambridge-06-test-02-p-3-g-27-31",
               "type": "matching_sentence_endings",
-              "prompt": "Questions 27-31\n\nComplete each sentence with the correct ending, A-G, below.\n\nWrite the correct letter, A-G, in boxes 27-31 on your answer sheet.\n\nA developed system of numbering\n\nAn additional hand signal\n\nIn seventh-century Europe, the ability to count to a certain number\nThinking about numbers as concepts separate from physical objects\n\nExpressing number differently according to class of item\n\nwas necessary in order to fulfil a civic role.\n\nwas necessary when people began farming.\n\nwas necessary for the development of arithmetic.\n\npersists in all societies,\n\nwas used when the range of number words was restricted.\ncan be traced back to early European languages.\n\nA\nB\nCc\nD\nE\nF\nG\n\nwas a characteristic of early numeration systems.",
+              "prompt": "A developed system of numbering",
               "answer_input_type": "single_select",
               "options": [],
               "constraints": {
@@ -2070,6 +2144,10 @@
                 "allowed_values": [
                   "A",
                   "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
                   "G"
                 ],
                 "reuse_allowed": false,
@@ -2094,7 +2172,7 @@
               "number": 28,
               "group_id": "cambridge-06-test-02-p-3-g-27-31",
               "type": "matching_sentence_endings",
-              "prompt": "Questions 27-31\n\nComplete each sentence with the correct ending, A-G, below.\n\nWrite the correct letter, A-G, in boxes 27-31 on your answer sheet.\n\nA developed system of numbering\n\nAn additional hand signal\n\nIn seventh-century Europe, the ability to count to a certain number\nThinking about numbers as concepts separate from physical objects\n\nExpressing number differently according to class of item\n\nwas necessary in order to fulfil a civic role.\n\nwas necessary when people began farming.\n\nwas necessary for the development of arithmetic.\n\npersists in all societies,\n\nwas used when the range of number words was restricted.\ncan be traced back to early European languages.\n\nA\nB\nCc\nD\nE\nF\nG\n\nwas a characteristic of early numeration systems.",
+              "prompt": "An additional hand signal",
               "answer_input_type": "single_select",
               "options": [],
               "constraints": {
@@ -2103,6 +2181,10 @@
                 "allowed_values": [
                   "A",
                   "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
                   "G"
                 ],
                 "reuse_allowed": false,
@@ -2127,7 +2209,7 @@
               "number": 29,
               "group_id": "cambridge-06-test-02-p-3-g-27-31",
               "type": "matching_sentence_endings",
-              "prompt": "Questions 27-31\n\nComplete each sentence with the correct ending, A-G, below.\n\nWrite the correct letter, A-G, in boxes 27-31 on your answer sheet.\n\nA developed system of numbering\n\nAn additional hand signal\n\nIn seventh-century Europe, the ability to count to a certain number\nThinking about numbers as concepts separate from physical objects\n\nExpressing number differently according to class of item\n\nwas necessary in order to fulfil a civic role.\n\nwas necessary when people began farming.\n\nwas necessary for the development of arithmetic.\n\npersists in all societies,\n\nwas used when the range of number words was restricted.\ncan be traced back to early European languages.\n\nA\nB\nCc\nD\nE\nF\nG\n\nwas a characteristic of early numeration systems.",
+              "prompt": "In seventh-century Europe, the ability to count to a certain number",
               "answer_input_type": "single_select",
               "options": [],
               "constraints": {
@@ -2136,6 +2218,10 @@
                 "allowed_values": [
                   "A",
                   "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
                   "G"
                 ],
                 "reuse_allowed": false,
@@ -2160,7 +2246,7 @@
               "number": 30,
               "group_id": "cambridge-06-test-02-p-3-g-27-31",
               "type": "matching_sentence_endings",
-              "prompt": "Questions 27-31\n\nComplete each sentence with the correct ending, A-G, below.\n\nWrite the correct letter, A-G, in boxes 27-31 on your answer sheet.\n\nA developed system of numbering\n\nAn additional hand signal\n\nIn seventh-century Europe, the ability to count to a certain number\nThinking about numbers as concepts separate from physical objects\n\nExpressing number differently according to class of item\n\nwas necessary in order to fulfil a civic role.\n\nwas necessary when people began farming.\n\nwas necessary for the development of arithmetic.\n\npersists in all societies,\n\nwas used when the range of number words was restricted.\ncan be traced back to early European languages.\n\nA\nB\nCc\nD\nE\nF\nG\n\nwas a characteristic of early numeration systems.",
+              "prompt": "Thinking about numbers as concepts separate from physical objects",
               "answer_input_type": "single_select",
               "options": [],
               "constraints": {
@@ -2169,6 +2255,10 @@
                 "allowed_values": [
                   "A",
                   "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
                   "G"
                 ],
                 "reuse_allowed": false,
@@ -2193,7 +2283,7 @@
               "number": 31,
               "group_id": "cambridge-06-test-02-p-3-g-27-31",
               "type": "matching_sentence_endings",
-              "prompt": "Questions 27-31\n\nComplete each sentence with the correct ending, A-G, below.\n\nWrite the correct letter, A-G, in boxes 27-31 on your answer sheet.\n\nA developed system of numbering\n\nAn additional hand signal\n\nIn seventh-century Europe, the ability to count to a certain number\nThinking about numbers as concepts separate from physical objects\n\nExpressing number differently according to class of item\n\nwas necessary in order to fulfil a civic role.\n\nwas necessary when people began farming.\n\nwas necessary for the development of arithmetic.\n\npersists in all societies,\n\nwas used when the range of number words was restricted.\ncan be traced back to early European languages.\n\nA\nB\nCc\nD\nE\nF\nG\n\nwas a characteristic of early numeration systems.",
+              "prompt": "Expressing number differently according to class of item",
               "answer_input_type": "single_select",
               "options": [],
               "constraints": {
@@ -2202,6 +2292,10 @@
                 "allowed_values": [
                   "A",
                   "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
                   "G"
                 ],
                 "reuse_allowed": false,

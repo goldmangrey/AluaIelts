@@ -4,7 +4,7 @@ import collections
 import re
 
 from app.modules.reading.catalog import questions
-from scripts.reading_dataset.grading import grade_exam, normalize
+from scripts.reading_dataset.grading import accepted_forms, grade_exam, normalize
 
 GRADING_VERSION = "reading-private-v1"
 BAND_TABLE_VERSION = "academic-indicative-2026-11-01-v1"
@@ -49,6 +49,8 @@ def constrained_answer(answer: str, question: dict) -> str:
     words = [t for t in tokens if not re.fullmatch(r"[£$€]?\d[\d,.]*(?:%|[a-zA-Z]+)?", t)]
     numbers = len(tokens) - len(words)
     # When a number is allowed, at most one numerical token is additional to max_words.
+    if numbers > int(constraints["allow_number"]):
+        return ""
     if len(words) > maximum or len(tokens) > maximum + int(constraints["allow_number"]):
         return ""
     if numbers and not constraints["allow_number"]:
@@ -75,7 +77,7 @@ def result_for(
         # Explicit official variants take precedence over an inconsistent printed limit
         # (e.g. Cambridge 14 T4 Q1: ONE WORD ONLY, key explicitly accepts four / 4).
         official = normalize(value, k["normalization_rules"]) in {
-            normalize(v, k["normalization_rules"]) for v in k["accepted_answers"]
+            normalize(v, k["normalization_rules"]) for v in accepted_forms(k)
         }
         cleaned[qid] = value if official else constrained_answer(value, qs[qid][2])
     # The private-practice policy was checked by the server when the snapshot was created.

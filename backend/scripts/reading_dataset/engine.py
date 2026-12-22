@@ -13,8 +13,9 @@ from pathlib import Path
 
 from labels import required_labels
 
-ROOT = Path(__file__).resolve().parents[3]
-DEST = ROOT / "backend/app/content/reading_v1"
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(os.environ.get("ALUA_READING_SOURCE_ROOT", PROJECT_ROOT)).resolve()
+DEST = PROJECT_ROOT / "backend/app/content/reading_v1"
 VERSION = "1.0.0"
 DASH = r"[-–—−]"
 TYPES = [
@@ -1093,6 +1094,8 @@ def build(destination=DEST):
     hotfixes = confirmed_records()
     edits += [dict(row, kind="confirmed_fidelity_v1") for row in hotfixes["repairs"]]
     materialize_assets(hotfixes, destination)
+    quality = json.loads(Path(__file__).with_name("quality_repairs.json").read_text())
+    edits += [dict(row, kind="reading_quality_v1") for row in quality["repairs"]]
     (destination / "corrections.jsonl").write_text(
         "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in edits), encoding="utf-8"
     )

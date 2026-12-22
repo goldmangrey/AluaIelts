@@ -1,7 +1,18 @@
 import {createApiClient,ApiError} from "@/lib/api/client";
 import {getIdToken} from "@/lib/firebase/client";
 import type {Attempt,Entry,Exam,Result} from "./models";
-export function api(uid:string,timeoutMilliseconds?:number) {return createApiClient(force=>getIdToken(force,uid),timeoutMilliseconds);}
+export function api(uid:string,timeoutMilliseconds?:number) {
+ const request=createApiClient(force=>getIdToken(force,uid),timeoutMilliseconds);
+ return async(...args:Parameters<typeof request>)=>{
+  try{return await request(...args);}catch(error){
+   const [path,,options]=args,body=options?.body;
+   const idempotent=!!options&&/^\/listening\/attempts(?:\/[^/]+\/(?:sync|submit))?$/.test(path)&&body&&typeof body==='object'&&'event_id' in body;
+   if(!(error instanceof ApiError)||error.status!==401||!idempotent)throw error;
+   await getIdToken(true,uid);
+   return request(...args); // Same persisted event/body, one token refresh only.
+  }
+ };
+}
 export async function attempt(uid:string,id:string):Promise<Attempt>{const data=await api(uid)(`/listening/attempts/${id}`) as Attempt;if(data.id!==id||!data.exam||!Number.isInteger(data.version))throw new ApiError(502,"unexpected_response");return data;}
 export async function catalog(uid:string){const data=await api(uid)("/listening/exams") as {items:Entry[]};if(!Array.isArray(data.items)||data.items.length!==72)throw new ApiError(502,"unexpected_response");return data.items;}
 export async function details(uid:string,id:string){return await api(uid)(`/listening/exams/${id}`) as {exam:Exam;metadata:Entry};}

@@ -134,7 +134,7 @@ export class ReliableAnswers {
   private schedule(error:unknown) {
     if(this.disposed||this.state.terminal||this.state.otherTab)return;
     const transient=!(error instanceof ApiError)||error.status===0||error.status>=500||error.status===429;
-    if(transient&&this.retries<5){clearTimeout(this.retry);this.retry=setTimeout(()=>void this.flush(),Math.min(16000,1000*2**this.retries++));}
+    if(transient&&this.retries<5){clearTimeout(this.retry);this.retry=setTimeout(()=>void this.flush(),Math.max(Math.min(16000,1000*2**this.retries++),error instanceof ApiError?Math.min(2147000000,(error.retryAfterSeconds??0)*1000):0));}
   }
   flush=async():Promise<void>=>{
     clearTimeout(this.debounce);clearTimeout(this.retry);
@@ -211,7 +211,7 @@ export class ReliableAnswers {
       return;
     }
     // A pending mutation must be replayed before rebasing its expected_version.
-    if(this.pending||this.submission){await this.flush();return}
+    if(this.state.dirty||this.pending||this.submission){await this.flush();return}
     this.flight=(async()=>{
       try{this.merge(await this.options.get());this.publish({error:null,offline:false});await this.persist()}
       catch(error){if(error instanceof ApiError&&error.status===401)this.options.onUnauthorized?.();this.publish({error,offline:this.options.online?.()===false})}

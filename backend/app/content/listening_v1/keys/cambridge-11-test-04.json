@@ -451,7 +451,7 @@
         "B or D"
       ],
       "parenthetical_notation_requires_source_interpretation": false,
-      "unordered_group": null,
+      "unordered_group": "cambridge-11-test-04-quality-keyset-21-22",
       "source_reference": {
         "file": "Cambridge_IELTS_11/Cambridge_IELTS_11_Listening_Answers.txt",
         "line": 199,
@@ -473,7 +473,7 @@
         "B or D"
       ],
       "parenthetical_notation_requires_source_interpretation": false,
-      "unordered_group": null,
+      "unordered_group": "cambridge-11-test-04-quality-keyset-21-22",
       "source_reference": {
         "file": "Cambridge_IELTS_11/Cambridge_IELTS_11_Listening_Answers.txt",
         "line": 200,
@@ -495,7 +495,7 @@
         "A or B"
       ],
       "parenthetical_notation_requires_source_interpretation": false,
-      "unordered_group": null,
+      "unordered_group": "cambridge-11-test-04-quality-keyset-23-24",
       "source_reference": {
         "file": "Cambridge_IELTS_11/Cambridge_IELTS_11_Listening_Answers.txt",
         "line": 201,
@@ -517,7 +517,7 @@
         "A or B"
       ],
       "parenthetical_notation_requires_source_interpretation": false,
-      "unordered_group": null,
+      "unordered_group": "cambridge-11-test-04-quality-keyset-23-24",
       "source_reference": {
         "file": "Cambridge_IELTS_11/Cambridge_IELTS_11_Listening_Answers.txt",
         "line": 202,
@@ -539,7 +539,7 @@
         "B or E"
       ],
       "parenthetical_notation_requires_source_interpretation": false,
-      "unordered_group": null,
+      "unordered_group": "cambridge-11-test-04-quality-keyset-25-26",
       "source_reference": {
         "file": "Cambridge_IELTS_11/Cambridge_IELTS_11_Listening_Answers.txt",
         "line": 203,
@@ -561,7 +561,7 @@
         "B or E"
       ],
       "parenthetical_notation_requires_source_interpretation": false,
-      "unordered_group": null,
+      "unordered_group": "cambridge-11-test-04-quality-keyset-25-26",
       "source_reference": {
         "file": "Cambridge_IELTS_11/Cambridge_IELTS_11_Listening_Answers.txt",
         "line": 204,
@@ -889,7 +889,50 @@
       }
     }
   ],
-  "unordered_groups": [],
+  "unordered_groups": [
+    {
+      "group_id": "cambridge-11-test-04-quality-keyset-21-22",
+      "question_numbers": [
+        21,
+        22
+      ],
+      "expected_units": [
+        "B",
+        "D"
+      ],
+      "order": "unordered",
+      "distinct": true,
+      "evidence": "Explicit paired letter alternatives, task chooses two letters; LS-001"
+    },
+    {
+      "group_id": "cambridge-11-test-04-quality-keyset-23-24",
+      "question_numbers": [
+        23,
+        24
+      ],
+      "expected_units": [
+        "A",
+        "B"
+      ],
+      "order": "unordered",
+      "distinct": true,
+      "evidence": "Explicit paired letter alternatives, task chooses two letters; LS-001"
+    },
+    {
+      "group_id": "cambridge-11-test-04-quality-keyset-25-26",
+      "question_numbers": [
+        25,
+        26
+      ],
+      "expected_units": [
+        "B",
+        "E"
+      ],
+      "order": "unordered",
+      "distinct": true,
+      "evidence": "Explicit paired letter alternatives, task chooses two letters; LS-001"
+    }
+  ],
   "unordered_evidence": [
     {
       "question_numbers": [

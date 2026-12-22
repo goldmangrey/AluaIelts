@@ -18,9 +18,15 @@ export interface QuestionActions {
 export function questionOptions(q: Question, g: Group) {
   if (q.type === "true_false_not_given") return ["TRUE", "FALSE", "NOT GIVEN"].map((label) => ({ label, text: label }));
   if (q.type === "yes_no_not_given") return ["YES", "NO", "NOT GIVEN"].map((label) => ({ label, text: label }));
+  const supplied = q.options.length ? q.options : g.options;
+  // Image-backed tasks retain the authoritative option text in their source image.
+  // Damaged OCR banks can repeat A-D for several questions; never show mixed banks.
+  if (g.representation === "source_image_with_inputs" && new Set(supplied.map(o => o.label)).size !== supplied.length) {
+    return [...new Set(q.constraints.allowed_values.length ? q.constraints.allowed_values : g.constraints.allowed_values)].map(label => ({label, text:label}));
+  }
   if (q.options.length) return q.options;
   if (g.options.length) return g.options;
-  return (q.constraints.allowed_values.length ? q.constraints.allowed_values : g.constraints.allowed_values).map((label) => ({ label, text: label }));
+  return [...new Set(q.constraints.allowed_values.length ? q.constraints.allowed_values : g.constraints.allowed_values)].map((label) => ({ label, text: label }));
 }
 function sharedOptions(g: Group) {
   const selectable = g.questions.filter(q => q.answer_input_type === "single_select" || q.answer_input_type === "multi_select");
