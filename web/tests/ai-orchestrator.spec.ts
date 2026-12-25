@@ -160,7 +160,7 @@ test('real adapter missing keys fail over; telemetry is metadata only',async()=>
   const events:Telemetry[]=[];const ai=createAI({log:e=>events.push(e)});
   expect(await ai.generate({env:{AI:env.AI},task:'listening_review',messages,validate:modelJSON})).toEqual({});
   expect(events[0]?.fallback_reason).toBe('configuration_failure');
-  for(const e of events){const {http_status,request_id,...base}=e;expect(Object.keys(base).sort()).toEqual(['fallback_reason','latency_ms','model','outcome','provider','task']);if(http_status!==undefined)expect(Number.isInteger(http_status)&&http_status>=100&&http_status<=599).toBe(true);if(request_id!==undefined)expect(request_id).toMatch(/^[A-Za-z0-9:_-]{1,160}$/);}
+  for(const e of events){const {http_status,request_id,...base}=e;expect(Object.keys(base).sort()).toEqual(['fallback','fallback_reason','latency_ms','model','outcome','provider','provider_called','task']);if(http_status!==undefined)expect(Number.isInteger(http_status)&&http_status>=100&&http_status<=599).toBe(true);if(request_id!==undefined)expect(request_id).toMatch(/^[A-Za-z0-9:_-]{1,160}$/);}
   expect(JSON.stringify(events)).not.toContain('Synthetic fixture');
 });
 
@@ -437,4 +437,16 @@ test('Listening CORRECT direct inference is rejected before provider invocation'
  const response=await exports.POST!(new Request('https://alua.study/api/listening/explain',{method:'POST',headers:{authorization:'Bearer synthetic'},body:JSON.stringify({attempt_id:'11111111-2222-4333-8444-555555555555',question_number:1})}));
  expect(response.status).toBe(422);
  expect(messages).toEqual([]);
+});
+
+test('non-writing truncated output cannot enter a review or translation cache',()=>{
+ expect(()=>chatOutput({choices:[{finish_reason:'length',message:{content:'{"valid":"json"}'}}]})).toThrow();
+});
+
+test('provider telemetry counts available tokens without carrying arbitrary usage fields',async()=>{
+ const events:Telemetry[]=[];
+ const ai=createAI({adapters:{groq:async()=>({response:'{}',usage:{prompt_tokens:12,completion_tokens:24,private:'never logged'}})},log:e=>events.push(e)});
+ await ai.generate({env:{},task:'reading_review',messages,validate:modelJSON});
+ expect(events[0]).toMatchObject({provider_called:true,input_tokens:12,output_tokens:24});
+ expect(JSON.stringify(events)).not.toContain('private');
 });

@@ -15,6 +15,7 @@ export const openrouterAdapter: Adapter = async (env, model, input, signal) => {
     if (eligible.size >= 16) eligible.clear();
     eligible.set(model, Date.now() + 60_000);
   }
+  input.onRequest?.();
   return chatOutput(await requestJSON('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST', signal, headers: {Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json'},
     body: JSON.stringify({model, messages: input.messages, temperature: input.temperature, max_tokens: input.maxTokens,

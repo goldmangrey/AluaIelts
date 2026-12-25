@@ -8,7 +8,6 @@ there is deliberately no automatic reset or uncoordinated generation fallback.
 """
 
 import asyncio
-import logging
 import time
 from collections.abc import Awaitable, Callable
 from copy import deepcopy
@@ -17,6 +16,7 @@ from datetime import UTC, datetime
 from typing import Literal
 from uuid import uuid4
 
+import structlog
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
@@ -38,7 +38,7 @@ from app.modules.practice.shared_reviews import (
 )
 from app.modules.reading.models import ReadingAttemptRow
 
-_log = logging.getLogger(__name__)
+_log = structlog.get_logger(__name__)
 
 
 @dataclass(frozen=True)
@@ -197,7 +197,7 @@ class ReviewOrchestrator:
     """Default-off service with distinct synthetic and trusted source adapters.
 
     Real requests use one 48s cooperative deadline including context preparation,
-    <=43s inference, a 50s lease, and <=8s contender waiting. No detached tasks.
+    <=43s inference, a 50s lease, and <=40s contender waiting. No detached tasks.
     Synthetic tests retain their shorter budgets. SQLAlchemy operations are synchronous;
     a stalled DB/socket can exceed the cooperative deadline (rollout safety gate).
     """
@@ -223,6 +223,7 @@ class ReviewOrchestrator:
         # No shared access on personal hits, including while coordination is unavailable.
         context, personal = self.personal.load(request)
         if personal is not None:
+            _log.info("ai_review.personal_cache_hit", module=request.module)
             return personal
         if (
             not isinstance(adapter, TrustedAdapter)
@@ -267,12 +268,8 @@ class ReviewOrchestrator:
             raise self.unavailable()
         found = self.shared.lookup(key)
         if found is not None:
-            _log.info(
-                "ai_review.shared_cache_hit",
-                extra={"ai_review": {"module": context.request.module, "scope": "shared"}},
-            )
             return self._personal(context, adapter, found, True)
-        _log.debug("shared_review event=shared_miss")
+        _log.info("ai_review.shared_cache_miss", module=context.request.module)
         if not write_enabled:
             if allow_read_only_miss:
                 raise ReadOnlySharedMiss()
@@ -297,15 +294,24 @@ class ReviewOrchestrator:
                 "ai_review.generation_contended",
                 extra={"ai_review": {"module": context.request.module, "scope": "shared"}},
             )
-            # Two polls, at most 0.5s; each lookup releases its session before sleeping.
-            for _ in range(4 if real else 2):
-                delay = 2 if real else 0.25
+            # Bounded by the request deadline; every lookup releases its connection.
+            waiting_until = min(deadline - 2, time.monotonic() + (40 if real else 5))
+            for _ in range(80 if real else 50):
+                if time.monotonic() >= waiting_until:
+                    break
+                delay = min(0.5 if real else 0.1, waiting_until - time.monotonic())
                 if time.monotonic() + delay >= deadline - 2:
                     break
                 await asyncio.sleep(delay)
                 found = self.shared.lookup(key)
                 if found is not None:
                     return self._personal(context, adapter, found, True)
+                if not self.shared.running(key):
+                    # Publication may commit between the result and lease observations.
+                    found = self.shared.lookup(key)
+                    if found is not None:
+                        return self._personal(context, adapter, found, True)
+                    break
             raise self.unavailable()
         if claim.status in {"retry_later", "exhausted", "invalidated"}:
             raise self.unavailable()
@@ -375,6 +381,8 @@ class ReviewOrchestrator:
     ) -> dict:
         if not adapter.revalidate(context, result):
             raise self.unavailable()
+        if cached:
+            _log.info("ai_review.shared_cache_hit", module=context.request.module)
         response = adapter.assemble(context, result, cached)
         value = response.get("review", response)
         success = (

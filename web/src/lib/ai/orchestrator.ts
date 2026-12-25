@@ -1,4 +1,4 @@
-import {type Adapter, type AdapterInput, type AIEnv, type Provider, ProviderError, timed} from './adapters/common';
+import {type Adapter, type AdapterInput, type AIEnv, type Provider, ProviderError, timed, tokenUsage} from './adapters/common';
 import {groqAdapter} from './adapters/groq';
 import {cloudflareAdapter} from './adapters/cloudflare';
 import {geminiAdapter} from './adapters/gemini';
@@ -6,7 +6,7 @@ import {openrouterAdapter} from './adapters/openrouter';
 import {candidates, tasks, type Task} from './tasks';
 export {ProviderError} from './adapters/common';
 const adapters = {groq: groqAdapter, cloudflare: cloudflareAdapter, gemini: geminiAdapter, openrouter: openrouterAdapter};
-export interface Telemetry {task: Task; provider: Provider; model: string; outcome: string; latency_ms: number; fallback_reason: string | null; http_status?:number; request_id?:string}
+export interface Telemetry {provider_called?:boolean; input_tokens?:number;output_tokens?:number;fallback?:boolean;task: Task; provider: Provider; model: string; outcome: string; latency_ms: number; fallback_reason: string | null; http_status?:number; request_id?:string}
 /** A factory allows isolated mocks; production uses exactly one per-isolate instance. */
 export function createAI(options: {adapters?: Partial<Record<Provider, Adapter>>; now?: () => number; log?: (event: Telemetry) => void} = {}) {
   const cooldown = new Map<string, {until:number;status:number;retryUntil?:number;requestId?:string}>(), now = options.now ?? (() => performance.now());
@@ -25,12 +25,15 @@ export function createAI(options: {adapters?: Partial<Record<Provider, Adapter>>
       const held=cooldown.get(key);if (held&&held.until>start) {if(held.status===429)rateLimits.push(new ProviderError(429,true,'provider_rate_limited',held.retryUntil?Math.max(0,held.retryUntil-start):0,held.requestId));log({task, provider, model, outcome: 'skipped', latency_ms: 0, fallback_reason: 'cooldown'}); continue;}
       const remaining = until - start;
       if (remaining < 250) {timedOut=true;break;}
+      let providerCalled=false; let usage:ReturnType<typeof tokenUsage>={};
       try {
         const result = await timed(async signal => {
           const configured=provider==='cloudflare'?!!env.AI:!!env[provider==='groq'?'GROQ_API_KEY':provider==='gemini'?'GEMINI_API_KEY':'OPENROUTER_API_KEY']?.trim();
           if(configured||options.adapters?.[provider])onAttempt?.(provider);
+          if(options.adapters?.[provider])providerCalled=true;
           const output = await (options.adapters?.[provider] ?? adapters[provider])(env, model,
-            {messages, maxTokens: route.tokens, temperature: route.temperature,...(writingSchema?{writingSchema}:{})}, signal);
+            {messages, maxTokens: route.tokens, temperature: route.temperature,onRequest:()=>{providerCalled=true;},...(writingSchema?{writingSchema}:{})}, signal);
+          usage=tokenUsage((output as {usage?:unknown})?.usage);
           try {
             const value = validate(output);
             if (value === null || value === undefined || value === false) throw Error();
@@ -38,7 +41,7 @@ export function createAI(options: {adapters?: Partial<Record<Provider, Adapter>>
           } catch (error) {throw error instanceof ProviderError && ['invalid_model_json','invalid_translation','model_abstained'].includes(error.reason) ? error : new ProviderError(502, true, 'invalid_output');}
         }, Math.min(candidate.provider === 'cloudflare' && eligible.length === 2 ? (task === 'listening_review' ? 18_000 : remaining) : candidate.timeout, remaining));
         if (now() >= until) throw new ProviderError(504, true, 'deadline');
-        const event:Telemetry={task, provider, model, outcome: 'success', latency_ms: Math.round(now() - start), fallback_reason: null};
+        const event:Telemetry={task, provider, model, provider_called:providerCalled, fallback:provider!=='groq', ...usage, outcome: 'success', latency_ms: Math.round(now() - start), fallback_reason: null};
         log(event);onSuccess?.(event);
         return result;
       } catch (error) {
@@ -47,7 +50,7 @@ export function createAI(options: {adapters?: Partial<Record<Provider, Adapter>>
         if(e.reason==='model_abstained')abstained=true;
         if (['invalid_output','invalid_model_json','invalid_translation','invalid_json','empty_output','output_too_large'].includes(e.reason)) invalid = e;
         if(e.status===429)rateLimits.push(e);
-        log({task, provider, model, outcome: 'failure', latency_ms: Math.round(now() - start), fallback_reason: e.reason,http_status:e.status,...(e.requestId?{request_id:e.requestId}:{})});
+        log({task, provider, model, provider_called:providerCalled, fallback:provider!=='groq', ...usage, outcome: 'failure', latency_ms: Math.round(now() - start), fallback_reason: e.reason,http_status:e.status,...(e.requestId?{request_id:e.requestId}:{})});
         // Configuration/model errors also advance, never become user authentication errors.
         if (e.status === 429 || [408,500,502,503,504].includes(e.status) && !['invalid_output','invalid_model_json','invalid_translation','model_abstained','configuration_failure'].includes(e.reason)) {
           if (cooldown.size >= 64) cooldown.clear();

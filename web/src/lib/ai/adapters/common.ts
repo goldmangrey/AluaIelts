@@ -19,6 +19,8 @@ export interface AdapterInput {
   temperature: number; maxTokens: number;
   /** Server-owned, Writing only. No fallback to JSON mode on rejection. */
   writingSchema?: Record<string,unknown>;
+  /** Metadata only: invoked immediately before an inference network call. */
+  onRequest?: () => void;
 }
 export type Adapter = (env: AIEnv, model: string, input: AdapterInput, signal: AbortSignal) => Promise<unknown>;
 export function retryAfter(value: string | null, now = Date.now()): number {
@@ -64,13 +66,22 @@ export async function requestJSON(url: string, init: RequestInit, fetcher: typeo
   }
   return boundedJSON(response, limit);
 }
+export function tokenUsage(data: unknown): {input_tokens?:number;output_tokens?:number} {
+  const usage = data as {prompt_tokens?:unknown;completion_tokens?:unknown} | null;
+  const valid = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+  return {...(valid(usage?.prompt_tokens)?{input_tokens:usage.prompt_tokens}:{}),
+    ...(valid(usage?.completion_tokens)?{output_tokens:usage.completion_tokens}:{})};
+}
 export function chatOutput(data: unknown) {
-  const d = data as {choices?: {message?: {content?: unknown}}[]; response?: unknown};
+  const d = data as {choices?: {finish_reason?:string;message?: {content?: unknown}}[]; response?: unknown; usage?:unknown};
+  if(d?.choices?.[0]?.finish_reason==='length')throw new ProviderError(502,true,'invalid_model_json');
+  const usage = tokenUsage(d?.usage);
+  const metadata = Object.keys(usage).length ? {usage: d.usage} : {};
   let content = d?.choices?.[0]?.message?.content ?? d?.response;
   if (Array.isArray(content) && content.every(p => p && (p.type === 'text' || p.type === 'output_text') && typeof p.text === 'string'))
     content = content.map(p => p.text).join('');
-  if (typeof content === 'string' && content.trim() && content.length <= 12_000) return {response: content};
-  if (content && typeof content === 'object' && !Array.isArray(content) && JSON.stringify(content).length <= 12_000) return {response: content};
+  if (typeof content === 'string' && content.trim() && content.length <= 12_000) return {response: content, ...metadata};
+  if (content && typeof content === 'object' && !Array.isArray(content) && JSON.stringify(content).length <= 12_000) return {response: content, ...metadata};
   throw new ProviderError(502, true, 'empty_output');
 }
 export async function timed<T>(work: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {

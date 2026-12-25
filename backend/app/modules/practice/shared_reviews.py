@@ -32,10 +32,14 @@ CHOICE_TYPES = {
     "single_choice",
     "true_false_not_given",
     "yes_no_not_given",
+    "matching_information",
+    "matching_features",
+    "matching_sentence_endings",
 }
 TEXT_TYPES = {
     "sentence_completion",
     "summary_completion",
+    "form_completion",
     "note_completion",
     "table_completion",
     "short_answer",
@@ -334,6 +338,21 @@ class SharedReviewRepository:
         checked_key(key)
         with self.db.session() as session:
             return self._result(session.get(Review, key.cache_key), key)
+
+    def running(self, key: SharedKey) -> bool:
+        """Observe a lease without changing its owner or recovery policy."""
+        checked_key(key)
+        with self.db.session() as session:
+            return (
+                session.scalar(
+                    select(Job.cache_key).where(
+                        Job.cache_key == key.cache_key,
+                        Job.status == "running",
+                        Job.lease_expires_at > func.clock_timestamp(),
+                    )
+                )
+                is not None
+            )
 
     @staticmethod
     def _lease(job) -> Lease:

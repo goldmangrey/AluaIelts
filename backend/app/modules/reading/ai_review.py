@@ -6,7 +6,7 @@ import logging
 import re
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -500,7 +500,7 @@ class ReadingAIReview:
         from app.modules.practice.reviews import saved_review
         from app.modules.practice.shared_adapters import dispatch, enabled
 
-        if enabled(uid):
+        if enabled(uid, "reading"):
             shared = dispatch(self, "reading", uid, aid, qid, authorization)
             if shared is not None:
                 return shared
@@ -550,7 +550,9 @@ class ReadingAIReview:
                 pass
             return None
 
-        with flight(str(path)):
+        # A read-only probe must not collide with the admitted owner's long disk flight.
+        # Publication is atomic; durable admission still owns every secure generation.
+        with nullcontext() if cache_only else flight(str(path)):
             result = cached()
             if result is not None:
                 return {

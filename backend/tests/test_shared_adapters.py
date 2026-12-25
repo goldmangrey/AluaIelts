@@ -773,3 +773,88 @@ def test_exact_text_private_model_output_is_not_published(system, monkeypatch, l
     with db.session() as session:
         assert session.scalar(select(Review)) is None
         assert session.scalar(select(Job)).status == "retryable_failed"
+
+
+@pytest.mark.parametrize(
+    "exam,number",
+    [
+        ("cambridge-04-test-01", 30),
+        ("cambridge-04-test-02", 27),
+        ("cambridge-05-test-02", 24),
+    ],
+)
+def test_independent_matching_shared_exact_error_and_revision(
+    system, monkeypatch, tmp_path, exam, number
+):
+    import importlib.util
+    import os
+
+    from test_reading_ai import fake_stream
+
+    from app.modules.reading import ai_review as reading
+    from app.modules.reading.ai_review import ReadingAIReview
+    from app.modules.reading.router import get_reading_service
+
+    db, client, _ = system
+    enable(monkeypatch)
+    calls = []
+    monkeypatch.setattr(get_settings(), "reading_ai_cache_root", str(tmp_path / "private"))
+    baseline = os.environ.get("ALUA_STAGE3_SOURCE_BASELINE")
+    if baseline:
+        spec = importlib.util.spec_from_file_location("stage3_source_before", baseline)
+        before = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(before)
+        monkeypatch.setattr(adapters, "source_key", before.source_key)
+
+    async def inference(module, context, authorization):
+        calls.append(1)
+        return model_for(context)
+
+    monkeypatch.setattr(adapters, "infer", inference)
+    qid = f"{exam}-q-{number:02}"
+    for alias in ["husband", "wife"]:
+        owner, _ = bootstrap(client, alias)
+        h = headers(owner)
+        row, _ = start(client, h, eid=exam)
+        base = f"/api/v1/reading/attempts/{row['id']}"
+        # Pick a real offered option different from the frozen catalog key.
+        service = get_reading_service()
+        correct = next(
+            k["canonical_answer"]
+            for k in service.catalog.keys[exam]["answers"]
+            if k["question_id"] == qid
+        )
+        answer = "B" if correct == "A" else "A"
+        assert (
+            client.post(
+                base + "/submit", headers=h, json=submit_payload(row, {qid: answer})
+            ).status_code
+            == 200
+        )
+        uid = owner["profile"]["uid"]
+        attempt, _ = PersonalReviews(db).load(ReviewRequest("reading", uid, row["id"], qid))
+        context = ReadingAIReview(service).context(uid, row["id"], qid)
+        key = adapters.source_key("reading", attempt, context, service)
+        if baseline:
+            assert key is None
+            monkeypatch.setattr(
+                reading.httpx,
+                "stream",
+                lambda *a, **kw: fake_stream(context, model_for(context), calls, *a, **kw),
+            )
+        else:
+            assert key is not None, context.get("unavailable_reason")
+        # Stage 1 content and answer-key revisions cannot reuse an old explanation.
+        changed = copy.deepcopy(attempt)
+        changed.snapshot["metadata"]["content_revision"] = "stage3-test-revision"
+        assert (adapters.source_key("reading", changed, context, service) != key) or baseline
+        changed = copy.deepcopy(attempt)
+        frozen = next(k for k in changed.snapshot["key"]["answers"] if k["question_id"] == qid)
+        frozen["canonical_answer"] = "Z"
+        assert (adapters.source_key("reading", changed, context, service) != key) or baseline
+        assert adapters.source_key("reading", attempt, context, service) == key
+        response = client.post(base + f"/ai-review/{qid}", headers=h)
+        assert response.status_code == 200, response.text
+        assert client.post(base + f"/ai-review/{qid}", headers=h).status_code == 200
+    assert len(calls) == (2 if baseline else 1)
+    print(f"STAGE3_MATCHING {exam} q{number}: provider_calls={len(calls)}")

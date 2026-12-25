@@ -155,15 +155,17 @@ def ai_context(
 
 
 @router.post("/attempts/{attempt_id}/ai-review/{question_id}")
-def ai_explanation(
+async def ai_explanation(
     attempt_id: UUID,
     question_id: Annotated[str, Path(min_length=1, max_length=96, pattern=r"^[-A-Za-z0-9_]+$")],
     request: Request,
     identity: Identity,
     service: Service,
 ):
+    from app.modules.practice.review_runtime import run_review
     from app.modules.reading.ai_review import ReadingAIReview
 
-    return ReadingAIReview(service).explain(
+    return await run_review(
+        request, ReadingAIReview(service).explain,
         identity.uid, str(attempt_id), question_id, request.headers.get("authorization", "")
     )

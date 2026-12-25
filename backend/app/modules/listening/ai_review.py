@@ -283,7 +283,7 @@ class AIReview:
         from app.modules.practice.reviews import saved_review
         from app.modules.practice.shared_adapters import dispatch, enabled
 
-        if enabled(uid):
+        if enabled(uid, "listening"):
             shared = dispatch(self, "listening", uid, aid, number, authorization)
             if shared is not None:
                 return shared

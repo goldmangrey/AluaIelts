@@ -2,6 +2,7 @@ import {type Adapter, ProviderError, requestJSON} from './common';
 export const geminiAdapter: Adapter = async (env, model, input, signal) => {
   if (!env.GEMINI_API_KEY?.trim() || !/^[a-z0-9.-]+$/.test(model)) throw new ProviderError(503, true, 'configuration_failure');
   const system = input.messages.filter(m => m.role === 'system').map(m => ({text: m.content}));
+  input.onRequest?.();
   const data = await requestJSON(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST', signal, headers: {'x-goog-api-key': env.GEMINI_API_KEY, 'Content-Type': 'application/json'},
     body: JSON.stringify({

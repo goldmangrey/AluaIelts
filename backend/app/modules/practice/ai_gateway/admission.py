@@ -5,11 +5,11 @@ private result may recover them without inference; otherwise operator investigat
 is required. Existing retry metadata represents this quarantine without new schema.
 """
 
-import logging
 from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID, uuid4
 
+import structlog
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
@@ -65,7 +65,7 @@ class PersonalAdmission:
         job.lease_token = job.lease_expires_at = job.overall_deadline_at = None
         job.last_error_code = error
         if error == "consumed_unknown":
-            logging.getLogger(__name__).info(
+            structlog.get_logger(__name__).info(
                 "ai_review.outcome_unknown",
                 extra={"ai_review": {"module": job.module, "scope": "personal"}},
             )
@@ -76,6 +76,20 @@ class PersonalAdmission:
         return Claim(
             kind="personal", identity=str(job.id), fence=job.fence, lease_token=str(job.lease_token)
         )
+
+    def running(self, context):
+        """Read-only contender status; never renew, claim or burn another ticket."""
+        with self.db.session() as session:
+            return (
+                session.scalar(
+                    select(PersonalJob.id).where(
+                        *self._identity(context),
+                        PersonalJob.status == "running",
+                        PersonalJob.lease_expires_at > func.clock_timestamp(),
+                    )
+                )
+                is not None
+            )
 
     def acquire(self, context, *, cache_recovery=False, seconds=PERSONAL_LEASE_SECONDS):
         if type(seconds) is not int or not 1 <= seconds <= 300:
@@ -251,7 +265,7 @@ class PersonalAdmission:
             from app.modules.practice.ai_gateway.budget import settle
 
             settle(session, "personal", claim.identity, claim.fence, success=True)
-            logging.getLogger(__name__).info(
+            structlog.get_logger(__name__).info(
                 "ai_review.personal_saved", extra={"ai_review": {"module": r.module}}
             )
             return result
@@ -283,6 +297,6 @@ def quarantine_shared(database, lease):
         if consumed is not None and job.status == "running":
             now = session.scalar(select(func.clock_timestamp()))
             SharedReviewRepository._finish(job, "exhausted", now, "consumed_unknown")
-            logging.getLogger(__name__).info(
+            structlog.get_logger(__name__).info(
                 "ai_review.outcome_unknown", extra={"ai_review": {"scope": "shared"}}
             )

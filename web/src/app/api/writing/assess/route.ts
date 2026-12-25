@@ -42,7 +42,8 @@ export async function POST(request:Request){
   const own=await proxyAlua(new Request(request.url,{headers:{authorization},signal:request.signal}),['writing','attempts',id],undefined,8000);
   if(!own.ok)return await upstreamFailure(own);
   const attempt=await own.json() as Attempt;
-  if(attempt.assessment)return Response.json(attempt,{headers});
+  console.info("[ai-cache]",{task:"writing_assessment",category:"request"});
+  if(attempt.assessment){console.info("[ai-cache]",{task:"writing_assessment",category:"personal_cache_hit"});return Response.json(attempt,{headers});}
   if(attempt.status!=='submitted')return fail(409,'writing_not_submitted');
   phase='environment';
   const env=(await getCloudflareContext({async:true})).env as AIEnv&{WRITING_BRIDGE_SECRET?:string};
@@ -52,7 +53,7 @@ export async function POST(request:Request){
   if(!available)throw new ProviderError(503,false,'configuration_failure');
   phase='claim';const claimed=await bridge(authorization,id,'claim',{},serverKey);if(!claimed.ok)return await upstreamFailure(claimed);
   const context=await claimed.json() as {cached:boolean;attempt?:Attempt;lease:string;essay:string;task:Task;failure_protocol?:number;recovery_protocol?:number;max_provider_calls?:number};
-  if(context.cached)return Response.json(context.attempt,{headers});lease=context.lease;failureProtocol=context.failure_protocol===1;recoveryProtocol=context.recovery_protocol===2;
+  if(context.cached){console.info("[ai-cache]",{task:"writing_assessment",category:"personal_cache_hit"});return Response.json(context.attempt,{headers});}lease=context.lease;failureProtocol=context.failure_protocol===1;recoveryProtocol=context.recovery_protocol===2;
   phase='inference';let metadata={provider:'',model:''};
   const messages=[{role:'system' as const,content:writingPrompt},{role:'user' as const,content:JSON.stringify({prompt:context.task.practice_prompt,essay_type:context.task.essay_type,task_requirements:context.task.task_requirements,essay:context.essay,evidence_candidates:evidenceCandidates(context.essay).map((anchor,i)=>({candidate_id:`s${i}`,quote:anchor.quote}))})}];
   const generate=()=>ai.generate({env,task:'writing_assessment',deadlineMs:Math.max(0,deadline-Date.now()-24000),writingSchema,messages,validate:o=>{try{return validateModelReview(o,context.essay);}catch(error){const reason=error instanceof SyntaxError?'invalid_json':error instanceof Error&&['schema','criterion','candidate_id','evidence','issue_source','issue','text','overlap','improvement_evidence','improvement_consistency'].includes(error.message)?error.message:'invalid_structure';console.info('[writing-ai-contract]',{request_id:requestId,reason});throw error;}},onSuccess:e=>{metadata={provider:e.provider,model:e.model};},onAttempt:()=>{providerCalls++;}});

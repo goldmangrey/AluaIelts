@@ -8,23 +8,21 @@ remain responsible for evidence; unsupported/group-dependent contexts stay perso
 import asyncio
 import hashlib
 import json
-import logging
 import math
 import re
-import time
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
+import structlog
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import get_settings
 from app.core.exceptions import AluaError, ExternalServiceError
 from app.modules.listening.catalog import CONTENT
 from app.modules.practice.ai_gateway.policy import (
-    REVIEW_SECONDS,
     TRANSPORT_SECONDS,
     degraded,
     uses_gateway,
@@ -56,15 +54,18 @@ def digest(value):
     return hashlib.sha256(canonical_json(value).encode()).hexdigest()
 
 
-def enabled(uid):
+def enabled(uid, module=None):
     settings = get_settings()
-    return settings.shared_ai_review_enabled and (
+    participating = settings.shared_ai_review_enabled and (
         int(hashlib.sha256(uid.encode()).hexdigest()[:8], 16) % 100
         < settings.shared_ai_review_canary_percent
     )
 
+    _log.info("ai_review.request", module=module, canary=participating)
+    return participating
 
-_log = logging.getLogger(__name__)
+
+_log = structlog.get_logger(__name__)
 _PRIVATE_FIELD = re.compile(
     r"\b(?:e-?mail|phone|telephone|contact|address|surname|first name|last name|"
     r"full name|passport|postcode|zip code|password|account number)\b",
@@ -100,13 +101,18 @@ def source_bounded_answer(answer: str, official_forms: list[str], field: str) ->
     return False
 
 
+def _bypass(module, reason):
+    _log.info("ai_review.eligibility_bypass", module=module, reason=reason)
+    return None
+
+
 def source_key(module, attempt, context, service):
     """Return None for unsafe equivalence. Errors in provenance never authorize sharing."""
     from app.modules.listening import ai_review as listening
     from app.modules.reading import ai_review as reading
 
     if context.get("unavailable_reason") or context.get("group_answers"):
-        return None
+        return _bypass(module, "context_or_group")
     qtype = context["question_type"]
     allowed = {
         "multiple_choice_single",
@@ -118,9 +124,13 @@ def source_key(module, attempt, context, service):
         "note_completion",
         "table_completion",
         "short_answer",
+        "form_completion",
+        "matching_information",
+        "matching_features",
+        "matching_sentence_endings",
     }
     if qtype not in allowed:
-        return None
+        return _bypass(module, "unsupported_type")
     snap = attempt.snapshot
     if module == "reading":
         saved = next(
@@ -154,7 +164,7 @@ def source_key(module, attempt, context, service):
             saved["question_number"] in g["question_numbers"]
             for g in snap["key"].get("unordered_groups", [])
         ):
-            return None
+            return _bypass(module, "unordered_group")
         correct = saved["correct"]
         exam = snap["exam"]["exam_id"]
         version = listening.VERSION
@@ -173,7 +183,7 @@ def source_key(module, attempt, context, service):
             and group.get("presentation_mode") == "structured"
         )
         if group.get("question_type") in {"multiple_choice_multiple", "matching"}:
-            return None
+            return _bypass(module, "dependent_group")
         doc_path = listening.TRANSCRIPTS / (
             f"cambridge-{context['book']:02}-test-{context['test']:02}-"
             f"part-{context['part']:02}.json"
@@ -182,20 +192,20 @@ def source_key(module, attempt, context, service):
         manifest = json.loads((listening.TRANSCRIPTS / "manifest.json").read_bytes())
         expected = next(i["sha256"] for i in manifest["items"] if i["file"] == doc_path.name)
         if hashlib.sha256(data).hexdigest() != expected:
-            return None
+            return _bypass(module, "audio_manifest")
         doc = json.loads(data)
         if not doc.get("complete") or doc["segments"] != context["segments"]:
-            return None
+            return _bypass(module, "transcript")
         audio = snap["audio"].get(str(context["part"]), snap["audio"].get(context["part"]))
         if not audio or Path(audio["relative_path"]).stem != Path(doc["source_audio"]).stem:
-            return None
+            return _bypass(module, "audio_source")
         from app.modules.listening.provenance import binding_for
 
         binding, verified_doc = binding_for(
             service.catalog, exam, context["part"], audio, AUDIO_PROVENANCE, listening.TRANSCRIPTS
         )
         if verified_doc != doc:
-            return None
+            return _bypass(module, "provenance")
         audio_digest = binding["audio_sha256"]
         source = {
             "verified_binding": binding,
@@ -205,13 +215,16 @@ def source_key(module, attempt, context, service):
             "duration": context["duration"],
         }
     if saved.get("grading_group") or saved.get("grading_issue") or type(correct) is not bool:
-        return None
+        return _bypass(module, "grading")
     answer = saved["user_answer"]
     if not isinstance(answer, str):
-        return None
+        return _bypass(module, "answer_shape")
     if correct:
-        return None
+        return _bypass(module, "correct")
     category = "UNANSWERED" if not answer.strip() else "INCORRECT"
+    if category == "INCORRECT" and qtype in CHOICE_TYPES and context.get("options"):
+        if answer not in {o["label"] for o in context["options"]}:
+            return _bypass(module, "option")
     exact = category == "INCORRECT" and qtype not in CHOICE_TYPES
     max_words = (context.get("constraints") or {}).get("max_words")
     if exact and (
@@ -226,7 +239,7 @@ def source_key(module, attempt, context, service):
         )
     ):
         _log.debug("shared_review event=ineligible_text")
-        return None
+        return _bypass(module, "text_policy")
     identity_context = {
         k: v
         for k, v in context.items()
@@ -345,22 +358,23 @@ def dispatch(ai, module, uid, aid, question, authorization):
 def _dispatch(ai, module, uid, aid, question, authorization):
     """Called only behind enabled(); None means trusted personal-only fallback."""
     from app.modules.listening.ai_review import allowance as listening_allowance
+    from app.modules.practice.review_runtime import review_deadline
     from app.modules.reading.ai_review import allowance as reading_allowance
     from app.modules.reading.ai_review import validate as reading_validate
 
-    deadline = time.monotonic() + REVIEW_SECONDS
+    deadline = review_deadline()
     db = ai.service.db if module == "listening" else ai.service.repo.database
     personal = PersonalReviews(db)
     request = ReviewRequest(module, uid, aid, str(question))
     attempt, previous = personal.load(request)
     if previous is not None:
-        _log.info("ai_review.personal_cache_hit")
+        _log.info("ai_review.personal_cache_hit", module=module)
         return previous
     context = ai.context(uid, aid, question)
     try:
         key = source_key(module, attempt, context, ai.service)
     except (OSError, ValueError, KeyError, TypeError, StopIteration, AluaError):
-        _log.debug("shared_review event=ineligible_source")
+        _log.info("ai_review.eligibility_bypass", module=module, reason="source_error")
         key = None
     if key is None:
         _log.info("ai_review.shared_ineligible", extra={"ai_review": {"module": module}})
@@ -369,7 +383,7 @@ def _dispatch(ai, module, uid, aid, question, authorization):
     validate = reading_validate if module == "reading" else ai.validate
 
     def checked(raw):
-        if key.document["key_schema_version"] == EXACT_TEXT_SCHEMA and isinstance(raw, dict):
+        if isinstance(raw, dict):
             serialized = canonical_json(raw)
             # Evidence IDs are opaque structural fields and can contain long digit runs.
             prose = " ".join(

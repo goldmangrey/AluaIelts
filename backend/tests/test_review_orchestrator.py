@@ -272,7 +272,7 @@ def test_wait_is_bounded(database, monkeypatch):
     monkeypatch.setattr(asyncio, "sleep", sleep)
     with pytest.raises(ExternalServiceError) as error:
         run(service, request, adapter)
-    assert waits == [0.25, 0.25] and calls == []
+    assert len(waits) == 50 and sum(waits) <= 5.001 and calls == []
     assert error.value.status_code == 503
     assert error.value.headers == {"Retry-After": "5"}
 

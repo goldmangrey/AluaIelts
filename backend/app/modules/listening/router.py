@@ -119,7 +119,8 @@ def ai_context(
 
 
 @router.post("/attempts/{attempt_id}/ai-review/{number}")
-def ai_review(
+async def ai_review(
+    request: Request,
     attempt_id: UUID,
     number: Annotated[int, Path(ge=1, le=40)],
     identity: Identity,
@@ -127,8 +128,11 @@ def ai_review(
     authorization: Annotated[str, Header()],
 ):
     from app.modules.listening.ai_review import AIReview
+    from app.modules.practice.review_runtime import run_review
 
-    return AIReview(service).explain(identity.uid, str(attempt_id), number, authorization)
+    return await run_review(
+        request, AIReview(service).explain, identity.uid, str(attempt_id), number, authorization
+    )
 
 
 @router.get("/attempts/{attempt_id}/moments/{number}")

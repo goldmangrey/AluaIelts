@@ -213,7 +213,7 @@ def test_migration_shape_and_single_head(system):
     inspector = inspect(db.engine)
     assert "ai_review_budget_reservations" in inspector.get_table_names()
     with db.session() as session:
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261207_0016"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261222_0017"
         assert session.scalar(text("SELECT count(*) FROM ai_review_quota_gate")) == 1
 
 
@@ -302,7 +302,7 @@ def test_safe_info_logging_enabled(system, monkeypatch, tmp_path, caplog):
         events = [r.message for r in caplog.records]
         assert "ai_review.quota_reserved" in events
         assert "ai_review.ticket_issued" in events
-        assert "ai_review.personal_saved" in events
+        assert any("ai_review.personal_saved" in event for event in events)
 
 
 @pytest.mark.parametrize("module", ["reading", "listening"])

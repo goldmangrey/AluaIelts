@@ -44,6 +44,7 @@ export async function POST(request: Request) {
   let uid: string;
   try { const profile = await identity.json(); if (typeof profile.uid !== "string" || !profile.uid) throw Error(); uid = profile.uid; }
   catch { return failure(503, "identity_unavailable"); }
+  console.info("[smart-translate]",{task:"smart_translate",category:"request"});
   const now = Date.now();
   for (const [key, item] of usage) if (item.until < now && !item.busy) usage.delete(key);
   let entry = usage.get(uid);
@@ -66,11 +67,13 @@ export async function POST(request: Request) {
     const passage = attempt.exam?.passages?.find((p: { id: string }) => p.id === body.passageId);
     const text = passage?.content?.[body.block as number]?.text;
     if (typeof text !== "string" || !text.includes(input.sentence)) return failure(400, "invalid_selection");
-    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([uid,body.attemptId,attempt.content_hash,body.passageId,body.block,input])));
+    // Reuse only the authenticated frozen public passage, after ownership/policy checks.
+    // Full block and exact selection/sentence disambiguate meanings without learner data.
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['translate-v2','ru',text,input])));
     const key=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
     for(const [k,v]of reuse)if(v.until<Date.now())reuse.delete(k);
-    const cached=reuse.get(key);if(cached)return Response.json(cached.value,{headers});
-    const existing=pending.get(key);if(existing)return Response.json(await existing,{headers});
+    const cached=reuse.get(key);if(cached){console.info("[smart-translate]",{task:"smart_translate",category:"cache_hit"});return Response.json(cached.value,{headers});}
+    const existing=pending.get(key);if(existing){console.info("[smart-translate]",{task:"smart_translate",category:"inflight_hit"});return Response.json(await existing,{headers});}
     if(entry.busy){console.warn("[smart-translate]",{task:"smart_translate",category:"busy",status:429});return Response.json({error:{code:'translate_busy'}},{status:429,headers:{...headers,'Retry-After':'1'}});}
     entry.busy=true;acquired=true;
     const generation=(async()=>{

@@ -40,14 +40,14 @@ test("bounds context, rejects partial words, wrong occurrence and malformed outp
 });
 
 function routeHarness(useGroq = false) {
-  let calls = 0, mode = "passage_practice", authenticated = true, providerStatus = 200;
+  let calls = 0, mode = "passage_practice", authenticated = true, providerStatus = 200, uid = "verified-learner", passageText = examples[0]![0]!;
   let response = { expression: "looking forward to", translation: "с нетерпением ждать" };
   const input = selectionContext(examples[0]![0]!, 15, 22)!;
-  const code = ts.transpileModule(readFileSync("src/app/api/translate/route.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(readFileSync(process.env.ALUA_STAGE3_TRANSLATE_ROUTE ?? "src/app/api/translate/route.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports: { POST?: (r: Request) => Promise<Response> } = {};
   const proxy = async (_r: Request, segments: string[]) => {
     if (!authenticated) return Response.json({}, { status: 401 });
-    return Response.json(segments[0] === "me" ? { uid: "verified-learner" } : segments[1] === "books" ? { items: [{ exams: [{ exam_id: "cambridge-04-test-01", practice_policy_version: "private-practice-v1", enabled_for_private_practice: true, content_status: "needs_review" }] }] } : { mode, exam_id: "cambridge-04-test-01", exam: { passages: [{ id: "p1", content: [{ text: examples[0]![0] }] }] } });
+    return Response.json(segments[0] === "me" ? { uid } : segments[1] === "books" ? { items: [{ exams: [{ exam_id: "cambridge-04-test-01", practice_policy_version: "private-practice-v1", enabled_for_private_practice: true, content_status: "needs_review" }] }] } : { mode, exam_id: "cambridge-04-test-01", exam: { passages: [{ id: "p1", content: [{ text: passageText }] }] } });
   };
   const run = async (_model: string, args: Record<string, unknown>) => {
     calls++; if (providerStatus !== 200) throw {status:providerStatus}; expect(args.chat_template_kwargs).toEqual({ enable_thinking: false });
@@ -58,7 +58,7 @@ function routeHarness(useGroq = false) {
   const request = (patch = {}, token = "Bearer valid.firebase.signature") => exports.POST!(new Request("https://alua.test/api/translate", {
     method: "POST", headers: { Authorization: token }, body: JSON.stringify({ ...input, attemptId: "11111111-2222-4333-8444-555555555555", passageId: "p1", block: 0, ...patch }),
   }));
-  return { request, providerStatus: (v: number) => providerStatus = v, calls: () => calls, mode: (v: string) => mode = v, auth: (v: boolean) => authenticated = v, output: (v: typeof response) => response = v };
+  return { request, text: (v:string) => passageText=v, user: (v: string) => uid = v, providerStatus: (v: number) => providerStatus = v, calls: () => calls, mode: (v: string) => mode = v, auth: (v: boolean) => authenticated = v, output: (v: typeof response) => response = v };
 }
 test("server requires verified Firebase identity, practice ownership/context and validates AI", async () => {
   const h = routeHarness();
@@ -200,3 +200,29 @@ test('unique generation allowance remains bounded while identical requests dedup
  expect((await h.request(selections[12])).status).toBe(429);expect(h.calls()).toBe(12);
 });
 test('identical in-flight translations share a validated provider result',async()=>{const h=routeHarness();const results=await Promise.all([h.request(),h.request(),h.request()]);expect(results.map(r=>r.status)).toEqual([200,200,200]);expect(h.calls()).toBe(1)});
+
+// Every hit must still recheck ownership and policy.
+test("translation reuses public context across users and attempts, never bypasses auth", async () => {
+  const h = routeHarness();
+  expect((await h.request()).status).toBe(200);
+  h.user("another-learner");
+  expect((await h.request({attemptId:"22222222-2222-4333-8444-555555555555"})).status).toBe(200);
+  const expected = process.env.ALUA_STAGE3_TRANSLATE_ROUTE ? 2 : 1;
+  expect(h.calls()).toBe(expected);
+  console.info("STAGE3_TRANSLATE_PROVIDER_CALLS", h.calls());
+  h.auth(false);
+  expect((await h.request()).status).toBe(401);
+  expect(h.calls()).toBe(expected);
+});
+
+test("translation keeps different meanings separate and rejects arbitrary private text",async()=>{
+ const h=routeHarness();
+ for(const [sentence,translation] of [["The bank opens early.","банк"],["The bank borders the river.","берег"]]){
+  h.text(sentence!);h.output({expression:"bank",translation:translation!});
+  const response=await h.request({sentence,selected:"bank",start:4,end:8});
+  expect(response.status).toBe(200);expect((await response.json()).translation).toBe(translation);
+ }
+ expect(h.calls()).toBe(2);
+ expect((await h.request({sentence:"My private text",selected:"private",start:3,end:10})).status).toBe(400);
+ expect(h.calls()).toBe(2);
+});

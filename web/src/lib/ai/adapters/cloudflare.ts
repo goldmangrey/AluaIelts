@@ -1,6 +1,7 @@
 import {type Adapter, ProviderError, transient, chatOutput, providerRetryAfter, safeRequestId} from './common';
 export const cloudflareAdapter: Adapter = async (env, model, input, signal) => {
   if (!env.AI) throw new ProviderError(503, true, 'configuration_failure');
+  input.onRequest?.();
   try {
     return chatOutput(await env.AI.run(model, {messages: input.messages, temperature: input.temperature,
       max_completion_tokens: input.maxTokens, response_format: {type: 'json_object'},
