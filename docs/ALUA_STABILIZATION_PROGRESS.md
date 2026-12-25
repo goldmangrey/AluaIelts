@@ -1,6 +1,6 @@
 # Alua stabilization progress
 
-Updated: **2026-12-25, Asia/Almaty**. Stages 1–2 accepted and integrated; Stage 3 locally implemented. No deployment.
+Updated: **2026-12-26, Asia/Almaty**. Stages 1–3 preserved; Stage 4 completed with limitations. No deployment.
 
 ## Approved roadmap
 
@@ -10,10 +10,10 @@ Updated: **2026-12-25, Asia/Almaty**. Stages 1–2 accepted and integrated; Stag
 | 1 — Reading & Listening Quality | ACCEPTED WITH LIMITATIONS | Datasets, scoring, assets, validators | 73 Reading failures and 22 Listening positions repaired; snapshots preserved | Source/provenance limitations in Stage 1 report | 5,760-question validator; targeted regression rerun after integration | `efec24336dd7`, report `a8302ccfd83b` | LS-004, LS-007 and three closed Reading exams remain gated |
 | 2 — Writing Reliability | ACCEPTED WITH LIMITATIONS | Personal assessment, recovery, accounting | Lease recovery, bounded format repair, validation and migration 0017 preserved | Paid calibration/rollout excluded | Writing contracts + PostgreSQL regressions | `71e37eb`, report `a7c263f` | Groq-only numeric Band gate preserved; no live calibration |
 | 3 — AI Gateway & Cache Optimization | COMPLETE WITH LIMITATIONS | Safe exact reuse, bounded concurrency, telemetry | Canary traffic explained; matching eligibility, Translate reuse, thread admission, truncation guard, metrics | Future production observation; no rollout | See Stage 3 evidence below | Integration merges `0546af3`, `5e762fa`; implementation `7f8d31f` | No paid inference; Worker log retention/provider availability not fully verified |
-| 4 — Final Regression | NOT STARTED | Cross-module functional and visual checks | Design baseline preserved | Targeted regression and release compatibility checks | Future automated/manual checks | — | Depends on Stages 1–3 |
+| 4 — Final Regression | PASS WITH LIMITATIONS | Cross-module functional and visual checks | Dataset/browser/API regression, cache concurrency, migration/build checks; draft lease fix | Stage 5 security decision, rollback rehearsal, real release configuration | See Stage 4 evidence below | `63ff81a` implementation/tests; journal in following commit | No reproduced functional P0/P1 remains; release gates below |
 | 5 — Production Release | NOT STARTED | Reviewed deployment and recovery readiness | Rollback procedure documented | Approvals, rehearsal, backup and controlled release | Future production smoke checks | — | No deployment authorized; rollback currently blocked |
 
-Stage 1 and Stage 2 will run **in parallel, in separate worktrees**, starting from
+Stage 1 and Stage 2 ran **in parallel, in separate worktrees**, starting from
 the same commit resolved by `git rev-parse safety/stage0-ready-20261222`.
 A commit cannot contain its own hash; the immutable local tag pins the complete
 Stage 0 baseline including this log and design assets. No push was performed.
@@ -398,4 +398,181 @@ calibration, external-provider credential/quota verification or full historical 
 reconstruction. Dormant backend OpenAI timeout alignment requires attention before activation.
 Persistent/distributed Translate caching and generalized group/visual sharing intentionally deferred.
 Existing Stage 1 source/provenance and Stage 2 calibration limitations remain in their reports.
-No Stage 4 activity or deployment is authorized by this completion.
+At Stage 3 completion, Stage 4 required separate authorization, subsequently supplied. Deployment remains unauthorized.
+
+
+## Stage 4 — Final Integration & Regression Validation
+
+**Verdict: STAGE 4 PASS WITH LIMITATIONS.** Completed locally on 2026-12-26,
+Asia/Almaty. No functional P0/P1 remains reproduced after the targeted fix. This is
+regression acceptance, not permission to deploy or a claim that all release gates
+have been cleared. Stage 5 has not started.
+
+### Integration and isolation
+
+- Worktree `/Users/yeskendir/Projects/Alua-worktrees/integration`, branch
+  `integration/alua-stabilization`; clean starting HEAD `57b4dfdb5e0da34e539bf2940ec503417cedd989`.
+  Ancestors `0546af3`, `5e762fa`, `7f8d31f` and both accepted implementation/report
+  pairs verified. No new merge or conflict resolution was necessary.
+- Source changes: **`63ff81a`**. Original `main` remains
+  `29b0222239c3101266aff798e168ebfe8f16fc68`; Stage 1/2 branch heads remain
+  `a8302ccfd83b2fcdc649d3d6208004affc555767` and
+  `a7c263ff6102e243dc6763ccbe6ff9c83ac02bd9`.
+- Backend fixtures used fresh socket-only disposable PostgreSQL clusters under
+  `/tmp/alua-pg-*`. Browser apps used loopback APIs, isolated identities, private
+  cache directories and mock providers. No production DB, paid inference, live
+  Firebase login, production configuration, deployment or Git push was used.
+- One Alembic head: `20261222_0017`. Fresh head migrations and the explicit
+  **0016 → 0017** preservation test pass. Existing assessments, learner identity
+  and attempt data survive the tested upgrade. No migration source was changed.
+- Reading/Listening content, dataset revisions, answer keys, backend runtime,
+  Gateway routing/models/budgets, Writing quality gate, lockfiles, Wrangler,
+  CSS/design and Speaking have no Stage 4 source changes. Existing API contracts
+  and historical attempt snapshots remain compatible in the tested scenarios.
+
+### Reproduced defect and bounded repairs
+
+**E2E-002, draft lease self-expiration (P1):** an active owner's delayed heartbeat
+could leave its own IndexedDB lease expired, rejecting further draft writes even
+when no other tab had acquired it. Reproduced in real Chromium and WebKit by
+advancing time ten seconds without a heartbeat. Before: both rejected the write.
+After: both save successfully. `draft-storage.ts` now renews the same owner's
+lease inside the existing atomic drafts/leases transaction. Another owner's lease
+still fences the stale tab; higher revisions and account revocation remain checked.
+TTL, lease acquisition, schema and autosave architecture are unchanged.
+
+The existing reliability script now covers this actual-browser case, takeover,
+stale-owner rejection and UID isolation. It also covers a delayed final answer
+flush before timer refresh GET. Stage 1 already supplied that timer ordering;
+no second timer product fix was needed. Server deadlines remain strict: offline
+expiry preserves the local unsent draft but cannot promise grading after deadline.
+
+Test-only maintenance, separate from product defects:
+
+- The Firebase 0005 fixture already contained the modern schema and replayed later
+  Gateway DDL after retagging, causing duplicate-table errors. It now tests the
+  missing additive 0006 migration explicitly, retaining learner/data assertions.
+  Fresh full-head and incremental 0017 upgrades are tested separately; no skip added.
+- Reading start-button locators were stale. The existing real HTTP lifecycle now
+  additionally asserts AI Explain and saved reopen with exact provider counts.
+- Listening assertions now wait for asynchronous native audio playback, and assert
+  the actual one-POST recovery contract after the first Submit committed but its
+  response was lost; submitted state and the final answer are explicitly checked.
+- Listening's isolated auth stub includes the existing `retrying` field. Two old
+  build runners retry **once, unchanged in the same sandbox**, only for Next's
+  explicit `SecurityFatalError` / `Retry the same command` reminder. Other failures
+  still fail. The dependency advisory remains a release gate below.
+
+### Measured regression evidence
+
+Ignored local artifacts: `work/stage3/stage4/` (logs, browser results and image
+comparisons), plus existing `work/stage1/` validator/control fixtures. Failed first
+runs remain beside successful retests; counts below distinguish suites and are
+not summed as unique tests. Existing heavy backend runs on accepted Stage 3 were
+reused where runtime code did not change; they were not mislabeled as fresh runs.
+
+| Area | Actual result |
+|---|---|
+| Datasets | 72 Reading + 72 Listening exams / 5,760 questions checked; **69/69 open Reading 40/40**, **72/72 Listening 40/40 and Band 9**; 801 assets, zero reachability/scoring failures. All 73 Reading and 22 Listening repairs remain. Three closed Reading exams stay closed. |
+| Browser answer controls | **141 exams / 5,640 real rendered controls** exercised with reference answers; matching/reusable options, grouped/unordered answers, limits, images/tables/diagrams included by existing validators. |
+| Real PostgreSQL scoring | All **141 browser-entered exam answer sets** round-tripped through create/sync/reload/submit/results/review APIs; combined with Firebase regressions: **22 pytest passed**. |
+| Reading full HTTP E2E | **6 Playwright passed**, Chromium + WebKit: start, input, autosave, refresh/resume, Submit, Results/Review/AI Explain, saved reopen, History; rapid 15/40-answer final snapshots and 422 recovery. Wrapper pytest **1 passed**. Two AI review attempts, **2 mock calls total; reopens 0 additional**. |
+| Reading critical browser cases | **6 passed**, Chromium + WebKit: two-tab fencing/conflict preservation, offline timer expiry, logout cleanup and account isolation. |
+| Listening lifecycle | **10 unique selected cases passed** across desktop Chromium/mobile WebKit, combining the 7 successful cases in `listening-lifecycle-final2.log` with 4 retests in `listening-failed-cases-retest.log` (one retested case was already passing). This was not a single green ten-case run. Playback, pause/seek, part switching, reload/resume, storage/network/conflict and lost-response Submit recovery checked. |
+| Listening moments | **6 passed**: verified synthetic Play/Loop Moment, navigation and correct-answer non-AI replay. Real timestamps were not fabricated. |
+| Real media sample | Existing Stage 1 MP3/M4A samples reused read-only; hashes checked, decode/seek/switch/resume passed, **4 Range requests**. No audio corpus download. |
+| Writing browser | Fresh post-fix run passes desktop Chromium + mobile WebKit: save, word count, refresh, submit/retry/recovery, band/feedback/results/history, completed reopen and independent changed essay. **5 mock calls / 5 route calls; 0 live calls**. Reopens require no extra generation. Four criteria also explicitly rendered in both widths. |
+| Writing contracts | **26 passed**, including HTTP 401/429/503, timeout/invalid result, reconciliation and retry behavior. Existing backend recovery tests cover stale pending, lease expiry, failed persistence, double/concurrent Submit, cooldown, old submitted essays and exhausted technical attempts. Groq-only numeric gate unchanged. |
+| Cache fresh acceptance | **6 pytest passed**: exact errors, versions/languages, unanswered/invalid output, personal Writing, 50-request cases; additional matching **3 passed**. |
+| AI/Translate contracts | Fresh **139 passed**: fallback/structured-output/truncation/privacy contracts and authenticated public contextual Translate reuse. CORRECT AI remains disabled; Listening provenance restrictions unchanged. |
+| Authentication | Fresh **25 phase-B contracts passed**, Firebase/backend regressions above; expiry refresh, transient retry, logout/UID switch invalidate stale work. This is deterministic mocked auth, not live Firebase expiry validation. |
+| Autosave/timer | Existing **25 controller failure-matrix scenarios passed**, plus actual-browser lease regression and delayed final-answer-before-GET regression. Unknown Submit responses reconcile committed state; offline/storage failure retains data and blocks unsafe Finish. |
+| History/Progress | Fresh backend **7 passed**, including cross-module ownership/activity and consistency with results. Legacy test metadata does not enable Speaking or call an external model. |
+| Backend broad regression | Accepted Stage 3 targeted run **375 passed, 1 optional browser skipped**, plus cache **170 passed** / signed HTTP **2 passed**, reused because backend runtime is unchanged. The optional Writing browser case was explicitly executed in Stage 4. Initial Firebase fixture failure is repaired and green, not hidden. |
+| Static checks | TypeScript, full ESLint, targeted Ruff on changed Python tests, `git diff --check`: PASS. Existing Alembic/Pydantic warnings retained. |
+| Builds | Next production build PASS; OpenNext Cloudflare Workers build PASS after explicit same-command security-reminder retries; existing Worker bundle verifier **40 JS assets PASS**. No upload or Cloudflare configuration change. |
+
+Cache call counts measured again with existing fixtures (no cross-user personal
+content, no fuzzy error matching):
+
+| Scenario | Mock provider calls |
+|---|---:|
+| A first eligible error | 1 |
+| A saved reopen | 0 additional |
+| B identical eligible error | 0 additional |
+| C different wrong answer | 1 additional, distinct explanation/key |
+| Two eligible unanswered users | 1 total |
+| Different language/content/answer key | 1 per distinct key; old review not returned |
+| Independent matching, each of three tested examples, two users | 1 total per example |
+| Same public Translate text/context/language, different user/attempt | 1 total |
+| Same word in different sentence meanings | 2 total |
+| Same Writing essay, two users; then changed essay | 2 + 1; saved reopens 0 |
+| Invalid review | 1 attempted; 0 shared publications |
+| 50 identical requests, trusted adapter, 35-second mock | **1; 0 errors** |
+| 50 signed HTTP requests, 5.5-second mock, personal-only / two-user shared | **1 per scenario; 50/50 HTTP 200 each**, DB pool size 1 |
+
+The accepted Stage 3 matrix of 1/5/10/20/50 requests with multiple delays remains
+applicable; the slowest 50-request and both HTTP-50 cases were rerun here. These
+are correctness/call-count measurements, not production hit rates or dollar savings.
+
+### Frozen design comparison
+
+Verified all 18 Stage 0 baseline screenshot hashes, then recaptured the same pages
+and widths with matching fixtures. **16/18 bitwise identical**. Guest mobile Home
+has 137 changed pixels over RGB delta 12 (**0.075%**) in the existing mascot
+animation. Listening mobile exam differs only by maximum RGB delta 5 on a one-row
+title antialiasing edge. No layout/color/font/navigation/style source changed.
+Reading fixture alignment restored the original catalogue policy context; the
+initial fixture-only extra Translate toolbar was not a product visual regression.
+No cosmetic corrections were made. Writing editor/results and all Reading pairs
+are pixel-identical; desktop/mobile browser behavior was separately checked.
+
+### Release gates for Stage 5 — not performed here
+
+1. **Dependency security decision before rollout.** The installed Next **16.4.3**
+   emits a security reminder. Targeted current advisory metadata reports seven
+   Moderate entries affecting this version, with patched **16.4.5**. See, for
+   example, [response forwarding](https://github.com/advisories/GHSA-pc58-hwjq-p385)
+   and [image optimization](https://github.com/advisories/GHSA-7qx7-33qx-rqx2).
+   App code does not use the reported `use cache`/`unstable_cache` variants; API
+   handlers use Node runtime and the app proxy buffers/allowlists upstream data.
+   That is not a proof of safety for every OpenNext/platform path, particularly
+   image optimization. Resolve applicability or perform an authorized patch with
+   affected regression/build checks **before shipping**. Dependency upgrades were
+   excluded from this targeted Stage 4; no advisory was silenced or called fixed.
+2. **Real release artifacts/configuration.** Builds used dummy public Firebase
+   values for isolated validation. Rebuild with intended public configuration;
+   these local artifacts are not upload-ready. Existing variable families only:
+   `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_FIREBASE_*`, backend `DATABASE_URL`,
+   `APP_ENV`, existing Firebase auth settings, `WRITING_BRIDGE_SECRET`,
+   `AI_REVIEW_PROFILE`, `INTERNAL_AI_GATEWAY_ENABLED`,
+   `AI_INFERENCE_TICKET_ISSUANCE_ENABLED`, `AI_GATEWAY_*` signing/origin settings,
+   `SHARED_AI_REVIEW_*`, `GROQ_API_KEY` and the existing Workers AI binding.
+   No new environment variable or secret is required by Stage 4; values/flags
+   and canary percentage were not changed. Retain existing cache/audio paths.
+3. **Database/data compatibility.** Authorized release must account for production
+   revision 0016 and locally proven additive 0017; coordinate backend/Worker
+   protocol versions. Preserve old attempt snapshots and completed Writing
+   assessments. Do not silently rescore historical attempts against repaired
+   datasets or rewrite their keys; freeze and verify the accepted dataset revisions.
+4. **Safety/recovery.** Use the existing `docs/ALUA_ROLLBACK.md`, pinned versions,
+   fresh verified backup and separate Stage 5 release/rollback rehearsal. The
+   Stage 0 unattended rollback limitation and original frontend source-parity
+   uncertainty are not resolved by a local regression run. Production actions
+   still require separate authorization; no Stage 5 action was taken here.
+
+Known functional limitations that do not themselves invalidate this regression:
+three Reading exams remain intentionally closed; real Listening timestamp/source
+provenance coverage is still incomplete (verified synthetic moment tests do not
+expand real eligibility); no live paid provider calibration or quota checks; no
+live Firebase token-expiry test; no production cache-effectiveness measurement.
+No content was opened/shared in violation of those gates.
+
+Changed files in `63ff81a`: `web/src/features/reading/exam/draft-storage.ts` (sole
+product change); existing scripts `check-exam-reliability.mjs`, `test-listening.mjs`,
+`test-phase-c.mjs`; existing browser tests `listening.spec.ts`,
+`reading-local-integration.spec.ts`; backend tests `test_firebase_auth.py`,
+`test_reading_browser_integration.py`. This journal is the separate documentation
+commit. Diff reviewed, credential-pattern check and manual review passed; ignored
+local evidence is not committed. No new skip, secrets, temporary tracked files,
+production access, infrastructure change, design change or Speaking change.
