@@ -1,6 +1,6 @@
 # Alua stabilization progress
 
-Updated: **2026-12-26, Asia/Almaty**. Stages 1–3 preserved; Stage 4 completed with limitations. No deployment.
+Updated: **2026-12-26, Asia/Almaty**. Stages 0–4 accepted and preserved; Stage 5A technical preparation completed, external release prerequisite unresolved. No deployment.
 
 ## Approved roadmap
 
@@ -11,7 +11,8 @@ Updated: **2026-12-26, Asia/Almaty**. Stages 1–3 preserved; Stage 4 completed 
 | 2 — Writing Reliability | ACCEPTED WITH LIMITATIONS | Personal assessment, recovery, accounting | Lease recovery, bounded format repair, validation and migration 0017 preserved | Paid calibration/rollout excluded | Writing contracts + PostgreSQL regressions | `71e37eb`, report `a7c263f` | Groq-only numeric Band gate preserved; no live calibration |
 | 3 — AI Gateway & Cache Optimization | COMPLETE WITH LIMITATIONS | Safe exact reuse, bounded concurrency, telemetry | Canary traffic explained; matching eligibility, Translate reuse, thread admission, truncation guard, metrics | Future production observation; no rollout | See Stage 3 evidence below | Integration merges `0546af3`, `5e762fa`; implementation `7f8d31f` | No paid inference; Worker log retention/provider availability not fully verified |
 | 4 — Final Regression | PASS WITH LIMITATIONS | Cross-module functional and visual checks | Dataset/browser/API regression, cache concurrency, migration/build checks; draft lease fix | Stage 5 security decision, rollback rehearsal, real release configuration | See Stage 4 evidence below | `63ff81a` implementation/tests; journal in following commit | No reproduced functional P0/P1 remains; release gates below |
-| 5 — Production Release | NOT STARTED | Reviewed deployment and recovery readiness | Rollback procedure documented | Approvals, rehearsal, backup and controlled release | Future production smoke checks | — | No deployment authorized; rollback currently blocked |
+| 5A — Release Preparation | BLOCKED — external prerequisite | Security patch, real public build, rollback preparation, Git publication | Technical checks and local rollback rehearsal PASS; implementation pushed | Owner must resolve private Cloudflare account prerequisite | See Stage 5A below | `825fa8b` implementation; following journal commit | External account prerequisite; no production deployment |
+| 5B — Production Deployment | NOT STARTED | Approved controlled release and monitoring | Exact procedure in `docs/ALUA_ROLLBACK.md` | Fresh backup, final drift checks, migration/switch, smoke and monitoring | Future production checks only | — | Separate authorization; Stage 5A external prerequisite |
 
 Stage 1 and Stage 2 ran **in parallel, in separate worktrees**, starting from
 the same commit resolved by `git rev-parse safety/stage0-ready-20261222`.
@@ -576,3 +577,183 @@ product change); existing scripts `check-exam-reliability.mjs`, `test-listening.
 commit. Diff reviewed, credential-pattern check and manual review passed; ignored
 local evidence is not committed. No new skip, secrets, temporary tracked files,
 production access, infrastructure change, design change or Speaking change.
+
+
+## Stage 5A — Production Release Preparation
+
+**Verdict: STAGE 5A BLOCKED** by an external Cloudflare account prerequisite.
+Technical release preparation below passes; the exact account notice is retained
+only in private evidence/owner handoff, not published to this public repository.
+No account/billing/security setting was changed. Stage 5B has not started.
+
+### Preserved integration and actual production state
+
+- Correct clean starting branch/worktree and HEAD `ba2de3a` verified; accepted
+  baseline `90a1ba2`, merges `0546af3` / `5e762fa`, Stage 3 `7f8d31f`, Stage 4
+  `63ff81a` and journal ancestry preserved. Original main and agent branches unchanged.
+- `origin/main` remains `466d96c714c3806fad4ea50e7e7d1036b6724bc1`; it is an
+  ancestor, with no newer commits to merge. At implementation `825fa8b`, integration
+  is 14 commits ahead / 0 behind, 299 final changed paths. The subsequent journal
+  commit changes only this document. The original local main stays `29b0222`.
+- Oracle backend remains `/opt/alua/releases/ai-review-20261207`, active and healthy;
+  direct systemd cwd/ExecStart, no active release symlink. 33 drop-in files / 30
+  effective entries remain byte-identical to the preflight inspection.
+- Current production source/data assets were hashed read-only, not assumed frozen:
+  **2,941 app/alembic/scripts files** match the complete private previous-release
+  snapshot. App/alembic match Stage 0; the missing runtime scripts in the Stage 0
+  source archive were supplemented read-only into a new private snapshot directory.
+  No new production hotfix was found to be overwritten or omitted. Production and
+  candidate backend `pyproject.toml` / `uv.lock` are identical.
+- DB remains **20261207_0016**; the candidate's single head is **20261222_0017**.
+  Only read-only schema/aggregate queries were used against production. New live
+  records have accumulated naturally; old Stage 3 zero-cache counts are not treated
+  as current measurements. No user records, essays or answers are included here.
+- Worker remains **e564b5aa-b584-4d06-9daa-fa91a71b98c1**, 100% traffic, retained and
+  readable through the API/deployment history. Binding and compatibility metadata
+  match the existing local configuration. Secrets were checked by name/availability,
+  not printed; no live provider request was made.
+
+### Minimal security patch and production configuration
+
+- Installed/locked Next **16.4.3 → 16.4.5**, `eslint-config-next` aligned and pinned
+  **16.4.5**; only related Next env/SWC/ESLint-plugin lock entries changed.
+  OpenNext Cloudflare **1.20.15**, Wrangler **4.156.0**, React, package manager,
+  architecture, AI providers/models and all other declared dependencies unchanged.
+- The [official security release](https://nextjs.org/blog/november-2026-security-release)
+  covers the seven advisories returned for 16.4.3, including
+  [GHSA-pc58-hwjq-p385](https://github.com/advisories/GHSA-pc58-hwjq-p385).
+  A fresh targeted npm advisory metadata request for **16.4.5** returns no entries.
+  This is not a claim of a full dependency vulnerability audit. Installed adapter
+  peer range includes 16.4.5; actual Next/OpenNext build and workerd tests pass.
+- Six real public build values were isolated outside Git, verified byte-for-byte
+  against currently served production JS. API is
+  `https://alua-api.flora-flowers.kz/api/v1`, Firebase project `alua-6153b`.
+  No server secret or Firebase Admin credential was copied into the frontend env.
+- Production auth is enabled, Firebase credential file readable by the service;
+  legacy/self-registration flags retained. CORS origin list remains empty: the
+  browser uses the same-origin Worker proxy, which forwards server-to-server.
+  Existing API/auth/proxy contracts pass; no CORS/configuration change needed.
+- Runtime remains `SECURE_ENFORCED`, internal Gateway/tickets enabled, quota
+  `observe`, shared read/write enabled and canary **5%**. Existing HMAC/bridge
+  credentials are present, Worker secret bindings retained. No new runtime env
+  variable is required; names/families remain those listed in Stage 4 above.
+- Audio storage `/opt/alua/shared/listening/audio` is available to the service;
+  read-only existing inventory checks report **288/288 parts across 72 exams**.
+  Transcript manifests and shared cache paths exist; no audio was copied/changed.
+  Speaking's existing production local-development gate is preserved; CORRECT AI
+  remains off and Writing numeric assessment remains Groq-only.
+
+### Actual checks and release artifacts
+
+Local evidence is ignored under `work/stage3/stage5a/`. Sources now committed in
+`825fa8b` are the ones used in these builds/tests; later changes are documentation
+only. Identical heavy Stage 4 corpus/concurrency tests were not rerun unnecessarily.
+
+| Check | Result |
+|---|---|
+| TypeScript / full ESLint / targeted Ruff / diff check | PASS |
+| Next production build with real PUBLIC config | PASS, 16.4.5; no security-reminder retry needed |
+| OpenNext Workers build | PASS, adapter 1.20.15; no upload/deploy |
+| Existing bundle verifier | Original candidate **40 JS assets PASS**; with baseline static retention **70 JS assets PASS** |
+| AI/Translate contracts | **139 passed** |
+| Writing contracts | **26 passed** |
+| Auth/contracts/pages, Chromium/WebKit/mobile | **38 passed** after stale locator repair |
+| Workers transport / hydration / auth / proxy | **11 transport cases passed**, plus corrected guest/hydration page case **1 passed** separately; no false claim of one combined green run |
+| Real isolated backend + browser wrappers | **3 pytest passed**; inner Reading **6**, Listening playback lifecycle **2** browser cases; Writing desktop/mobile both valid |
+| Reading AI fixture | Two browser attempts: **2 mock calls**, saved reopens **0 additional** |
+| Writing browser | **5 mock calls / 5 route calls; 0 live calls**, completed reopen cached |
+| Release-helper safety tests | **2 passed**: reject server key in public env; reject static URL collision without overwriting newer bytes |
+| Local old → candidate → old rehearsal | PASS on independent Python processes and one disposable PostgreSQL cluster; details below |
+
+Initial failures were test/environment findings, not hidden patch regressions:
+old Home heading / guest-login expectations predated the accepted frozen UI.
+The two existing specs now assert the actual Home title, public catalogue and
+protected attempt/result/review sign-in states, retaining URI/privacy checks.
+No product/UI assertion was skipped and no design source changed. Rehearsal
+setup initially lacked archived runtime scripts and synthetic audio; it now uses
+complete checked old source and injected local silent media, with all production
+audio/provenance gates unchanged. Failed setup logs are not reported as passing.
+
+`python3 scripts/build-production-release.py --public-env <private-public.env>
+--retain-static-from <private-baseline-edge-assets>` is the reproducible local-only
+release command. See the exact invocation in `docs/ALUA_ROLLBACK.md`.
+The helper enforces an explicit public allowlist and frozen install, then builds,
+verifies and records public-config/package/lock/source/worker/asset fingerprints.
+It rejects unknown/local API configuration and detected server-key patterns.
+Four Firebase SDK localhost metadata/location fallbacks are reported explicitly;
+there is **no configured localhost endpoint or test Firebase config**. The SDK
+literals were not deceptively removed or called missing. Active client chunks
+are checked separately from retained legacy static files.
+
+Outside Git, **134/134 referenced/public static paths** were retrieved and hashed
+for the active Worker; all **96 served public files** match the frozen local
+public files. Baseline retention adds **38 checksum-verified hashed static paths**
+to the candidate asset set without overwriting a URL collision. Old open pages can
+therefore still fetch these baseline chunks after candidate deployment. The archive
+is not advertised as a full independent Cloudflare asset-manifest export. The
+retained immutable Cloudflare version remains the standard frontend rollback;
+source-parity uncertainty no longer forces a rebuild for routine version rollback.
+
+### Database and rollback readiness
+
+`rehearse-application-rollback.py` takes the complete previous backend source;
+it refuses non-disposable DB URLs for child phases, starts its own socket-only
+cluster and creates synthetic data. Actual old source at 0016 creates the first
+set of Reading/Listening/Writing attempts and completed Writing feedback. Candidate
+health starts, then additive migration 0017 applies; candidate reads old data and
+creates a second set/completed assessment. Old source then runs unchanged on
+0017 and reads **both** sets. Essay/assessment JSON, immutable snapshots, owner
+isolation, saved-review/progress storage sentinels, health, History and Progress
+checks pass. One new Writing cost-ledger row survives code rollback. External
+provider calls: **0**. No DB downgrade, reset or restore is used between phases.
+Existing migration preservation tests from Stage 4 remain valid.
+
+`docs/ALUA_ROLLBACK.md` now gives the bounded future sequence: fresh protected
+backup, drift/health check, candidate copy, 0017 with bounded lock/statement timeout,
+candidate smoke, one Alua-only final override, backend switch, frontend deploy,
+smoke/monitoring and precise application/version rollback. The final override's
+lexicographic ordering was checked against all current files; it resets ExecStart
+and changes only cwd/executable. Removing only that new file restores the original
+configuration. Original 33 files/env/shared directories are not edited. This is a
+local application/schema rehearsal and a reviewed host procedure, **not a Linux
+systemd or real Cloudflare switch rehearsal**. Those operational checks remain
+part of the separately authorized Stage 5B. Old application behavior/limitations
+can return after rollback, but newly saved user data is not replaced by an old dump.
+
+Backup readiness: Stage 0's **27 checksums pass**, key is accessible, decryption
+and `pg_restore --list` pass; previous full local restore evidence is preserved.
+The actual newest server backup is `alua-20261224T233711Z.dump.age`, 66,309,263 bytes,
+with matching recorded/actual SHA-256. A nonrotating fresh encrypted off-VM stream
+command is prepared for immediately before Stage 5B migration. No backup deletion,
+production restore or backup job/rotation was run. Full Cloudflare account/resource
+loss is still a distinct disaster-recovery limitation; ordinary rollback relies
+on retained versions/assets rather than claiming the Worker archive alone is complete.
+
+### GitHub publication and final boundary
+
+Read-only GitHub checks: **0 workflows, 0 webhooks, 0 environments**; default main
+unchanged. Builds API access returned 403, so that did not prove disconnection.
+An already-authorized Chrome Cloudflare session independently showed **no Git
+repository connected**: Overview offered connection and Settings/Builds showed
+GitHub/GitLab/Origin connection buttons, no repository/branch configuration.
+No settings were edited. This resolved the trigger uncertainty before push.
+
+Reviewed all 299 final paths relative to origin/main and reachable new blob
+versions, including retained historical versions, for credential patterns, dumps,
+credentials, user exports, generated builds/caches and temporary files. Binary
+changes are the accepted design/UX regression evidence, not runtime dumps/builds.
+A second read-only comparison checked text against **actual runtime secret
+families and Firebase Admin private key on the VM**: no match; secret values
+never left the VM. Private financial/account details, env values and backup/media
+archives are excluded from Git. Stage 5A adds no new production user data.
+
+Implementation commit **825fa8bc2edc9cd82157bf3772e3717118f79c1b** was pushed with
+`git push -u origin integration/alua-stabilization`, followed by `git fetch origin`:
+local and remote SHA matched exactly. This following journal commit is published
+to the same branch and its final SHA is provided in the completion response
+(a commit cannot include its own SHA). No force push, main push/merge or PR action.
+
+Remaining release blocker: the owner must resolve the private Cloudflare account
+prerequisite before production deployment. No security/model/design/Speaking
+upgrade, canary expansion, infrastructure change, production migration, restart,
+service switch, Worker upload/deploy, paid AI call or Stage 5B action occurred.
