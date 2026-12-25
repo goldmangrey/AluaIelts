@@ -144,7 +144,6 @@ def test_admin_success_and_emulator_block(monkeypatch):
 
 
 def test_upgrade_from_0005_preserves_learners(system):
-    from alembic.script import ScriptDirectory
     from sqlalchemy import text
 
     from alembic import command
@@ -154,13 +153,15 @@ def test_upgrade_from_0005_preserves_learners(system):
     with db.engine.begin() as conn:
         FirebaseIdentityRow.__table__.drop(conn)
         conn.execute(text("UPDATE alembic_version SET version_num='20261101_0005'"))
-    command.upgrade(cfg, "head")
+    # The shared fixture already has the modern schema; exercise only the missing
+    # additive 0006 migration instead of replaying later Gateway DDL over it.
+    command.upgrade(cfg, "20261101_0006")
     with db.session() as session:
         assert session.get(LearnerProfileRow, existing["profile"]["uid"]) is not None
         assert session.scalar(select(func.count()).select_from(FirebaseIdentityRow)) == 0
         assert (
             session.execute(text("SELECT version_num FROM alembic_version")).scalar()
-            == ScriptDirectory.from_config(cfg).get_current_head()
+            == "20261101_0006"
         )
 
 

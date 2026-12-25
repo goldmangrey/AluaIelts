@@ -12,9 +12,23 @@ from test_household_bootstrap import bootstrap, postgres_url, system  # noqa: F4
 
 @pytest.mark.skipif(os.environ.get("ALUA_RUN_READING_BROWSER") != "1",
                     reason="Opt-in browser integration: ALUA_RUN_READING_BROWSER=1")
-def test_real_local_reading_browser_lifecycle(system):  # noqa: F811
+def test_real_local_reading_browser_lifecycle(system, monkeypatch, tmp_path):  # noqa: F811
     _, client, _ = system
     device, _ = bootstrap(client, "husband")
+    from test_reading_ai import model_for
+
+    from app.core.config import get_settings
+    from app.modules.reading.ai_review import ReadingAIReview
+
+    calls = []
+    monkeypatch.setattr(get_settings(), "reading_ai_cache_root", str(tmp_path / "private-ai"))
+
+    def mock_inference(ai, aid, qid, authorization):
+        context = ai.context(device["profile"]["uid"], aid, qid)
+        calls.append(1)
+        return {"fingerprint": context["fingerprint"], "review": model_for(context)}
+
+    monkeypatch.setattr(ReadingAIReview, "_legacy_infer", mock_inference)
     # Same app, services, auth and PostgreSQL as the normal integration fixture.
     config = uvicorn.Config(client.app, host="127.0.0.1", port=3400,
                             log_level="warning", lifespan="off")
@@ -31,6 +45,8 @@ def test_real_local_reading_browser_lifecycle(system):  # noqa: F811
         web = Path(__file__).resolve().parents[2] / "web"
         subprocess.run(["node", "scripts/test-reading-integration.mjs"], cwd=web,
                        env=env, check=True, timeout=240)
+        assert calls == [1, 1]  # One per browser attempt; reopening is personal-cache only.
+        print("Reading lifecycle + AI Explain: 2 browser attempts, provider_calls=2, reopens=0")
     finally:
         server.should_exit = True
         thread.join(timeout=10)

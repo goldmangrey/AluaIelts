@@ -11,7 +11,19 @@ const sandbox=await mkdtemp(join(tmpdir(),"alua-listening-browser-"));
 const env={...process.env,ALUA_LISTENING_TEST_APP:sandbox,NEXT_PUBLIC_API_BASE_URL:"http://127.0.0.1:3401/api/v1"};
 for(const name of Object.keys(env))if(name.startsWith("NEXT_PUBLIC_FIREBASE"))env[name]="";
 async function file(name,text){const path=join(sandbox,name);await mkdir(dirname(path),{recursive:true});await writeFile(path,text);}
-function run(cmd,args,cwd){return new Promise((done,fail)=>{const child=spawn(cmd,args,{cwd,env,stdio:"inherit"});child.on("error",fail);child.on("exit",code=>code===0?done():fail(Error(`Local browser verification exited ${code}`)));});}
+function run(cmd,args,cwd,retrySecurity=true){return new Promise((done,fail)=>{
+ let log='';const child=spawn(cmd,args,{cwd,env,stdio:['ignore','pipe','pipe']});
+ child.stdout.on('data',data=>{log+=data;process.stdout.write(data)});
+ child.stderr.on('data',data=>{log+=data;process.stderr.write(data)});
+ child.on('error',fail);child.on('exit',code=>{
+  if(code===0)done();
+  else if(retrySecurity&&args.includes('build')&&log.includes('SecurityFatalError')&&log.includes('Retry the same command')){
+   console.warn('Next security reminder: retrying once in the same sandbox; advisory remains a release gate.');
+   run(cmd,args,cwd,false).then(done,fail);
+  }else fail(Error(`Local browser verification exited ${code}`));
+ });
+});}
+
 try{
  for(const name of ["src","public","package.json","tsconfig.json","next.config.ts","postcss.config.mjs"])await cp(join(root,name),join(sandbox,name),{recursive:true});
  await symlink(join(root,"node_modules"),join(sandbox,"node_modules"),"dir");
@@ -21,7 +33,7 @@ export async function getFirebaseAuth():Promise<Auth>{throw Error("Test-only ses
 export async function getIdToken(_force=false,_expectedUid?:string){return ${JSON.stringify(process.env.ALUA_LISTENING_TEST_TOKEN)}}`);
  await file("src/features/auth/session.ts",`"use client";
 import {useSyncExternalStore} from "react";
-export interface Session {status:"loading"|"signed_out"|"ready"|"error";user:{uid:string;email:string|null}|null;profile:import("./api").LearnerProfile|null;error?:unknown;generation:number};
+export interface Session {status:"loading"|"signed_out"|"ready"|"error";user:{uid:string;email:string|null}|null;profile:import("./api").LearnerProfile|null;error?:unknown;retrying?:boolean;generation:number};
 const initial:Session={status:"loading",user:null,profile:null,generation:0};
 const ready:Session={status:"ready",user:{uid:"listening-fixture",email:"fixture@example.invalid"},profile:{uid:"listening-fixture",email:"fixture@example.invalid",display_name:"QA learner"},generation:1};
 export function useSession(){return useSyncExternalStore(()=>()=>{},()=>ready,()=>initial)}

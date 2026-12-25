@@ -1,12 +1,12 @@
 import {test,expect} from "@playwright/test";
 // No API route mocks. The Python runner owns a disposable PostgreSQL cluster and
-// genuine FastAPI HTTP server; only browser sign-in uses an isolated test identity.
+// genuine FastAPI HTTP server; sign-in and the counted AI provider use isolated fixtures.
 test("real local FastAPI + PostgreSQL lifecycle through Next proxy, grading, review and history",async({page})=>{
  const started=Date.now();
  const outside:string[]=[];page.on("request",r=>{if(!r.url().startsWith("blob:")&&!new URL(r.url()).hostname.match(/^(127\.0\.0\.1|localhost)$/))outside.push(new URL(r.url()).origin)});
  await page.goto("/reading/cambridge-18/cambridge-18-test-01");
  const post=page.waitForResponse(r=>r.request().method()==="POST"&&r.url().endsWith("/api/alua/reading/attempts"));
- await page.getByRole("button",{name:"Start test",exact:true}).click();const created=await(await post).json();expect(created.status).toBe("in_progress");
+ await page.getByRole("button",{name:/^Start Reading(?: →)?$/}).click();const created=await(await post).json();expect(created.status).toBe("in_progress");
  await expect(page.getByRole("button",{name:"Finish",exact:true})).toBeVisible();
  const asset=page.locator(".reading-asset img").first();await expect(asset).toBeVisible();await expect.poll(()=>asset.evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
  console.log(`Local ${test.info().project.name}: exam ready + authenticated PNG in ${Date.now()-started} ms`);
@@ -19,12 +19,20 @@ test("real local FastAPI + PostgreSQL lifecycle through Next proxy, grading, rev
  await expect(page.getByRole("region",{name:"Test result"})).toBeVisible();await expect(page.getByText(`${terminal.result.raw_score} correct · ${terminal.result.incorrect_count} incorrect · ${terminal.result.unanswered_count} unanswered`,{exact:true})).toBeVisible();
  if(process.env.ALUA_C_SCREENSHOTS)await page.screenshot({path:`${process.env.ALUA_C_SCREENSHOTS}/release-${test.info().project.name}-result.png`});
  await page.getByRole("link",{name:/^Review test/}).click();await expect(page.getByLabel("Answer 1",{exact:true})).toBeDisabled();await expect(page.getByText("Correct answer:",{exact:false}).first()).toBeVisible();
+ await page.getByRole('button',{name:'Explain question 2 with AI',exact:true}).click();
+ await expect(page.getByRole('region',{name:'AI explanation for question 2',exact:true}).getByRole('button',{name:'Show in passage'}).first()).toBeVisible();
+ await page.getByRole('button',{name:'Close AI explanation',exact:true}).click();await page.reload();
+ const saved=page.getByRole('button',{name:'View AI explanation for question 2',exact:true});await expect(saved).toBeVisible();
+ const explanation=page.getByRole('region',{name:'AI explanation for question 2',exact:true});
+ if(!await explanation.isVisible())await saved.click();
+ await expect(explanation.getByRole('button',{name:'Show in passage'}).first()).toBeVisible();
+ await page.getByRole('button',{name:'Close AI explanation',exact:true}).click();
  await page.getByRole("link",{name:"← Results",exact:true}).click();await expect(page.getByRole("region",{name:"Test result"})).toBeVisible();await page.goto("/reading");await page.getByRole("link",{name:"My attempts",exact:true}).click();await expect(page.getByRole("link",{name:"View result"}).first()).toBeVisible();
  await page.goto(`/reading/attempts/${created.id}/result`);await expect(page.getByRole("region",{name:"Test result"})).toBeVisible();expect(outside).toEqual([]);
 });
 
 for(const count of [15,40])test(`atomic hotfix Reading ${count} rapid answers, 422 recovery, reload and confirmed final snapshot`,async({page})=>{
- await page.goto('/reading/cambridge-18/cambridge-18-test-01');await page.getByRole('button',{name:'Start test',exact:true}).click();await page.getByRole('button',{name:'Finish',exact:true}).waitFor();
+ await page.goto('/reading/cambridge-18/cambridge-18-test-01');await page.getByRole('button',{name:/^Start Reading(?: →)?$/}).click();await page.getByRole('button',{name:'Finish',exact:true}).waitFor();
  for(let n=1;n<=count;n++){
   if(n===14||n===27)await page.getByRole('button',{name:`Passage ${n===14?2:3}`,exact:true}).click();
   const control=page.getByLabel(`Answer ${n}`,{exact:true});

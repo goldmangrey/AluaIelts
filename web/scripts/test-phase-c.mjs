@@ -18,10 +18,20 @@ if(process.env.ALUA_INTEGRATION_TEST){
   if(process.env.ALUA_RELEASE_API_URL!=="http://127.0.0.1:3400/api/v1"||!process.env.ALUA_RELEASE_INTEGRATION_TOKEN)throw Error("Run integration via the disposable backend pytest fixture.");
   env.NEXT_PUBLIC_API_BASE_URL=process.env.ALUA_RELEASE_API_URL;
 }
-function run(command, args, cwd) {
+function run(command, args, cwd, retrySecurity = true) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, env, stdio: "inherit" });
-    child.on("error", reject); child.on("exit", (code) => code === 0 ? resolve() : reject(new Error(`Reading verification exited with ${code}`)));
+    let log = '';
+    const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stdout.on('data', data => { log += data; process.stdout.write(data); });
+    child.stderr.on('data', data => { log += data; process.stderr.write(data); });
+    child.on('error', reject);
+    child.on('exit', code => {
+      if (code === 0) resolve();
+      else if (retrySecurity && args.includes('build') && log.includes('SecurityFatalError') && log.includes('Retry the same command')) {
+        console.warn('Next security reminder: retrying once in the same sandbox; advisory remains a release gate.');
+        run(command, args, cwd, false).then(resolve, reject);
+      } else reject(new Error(`Reading verification exited with ${code}`));
+    });
   });
 }
 async function file(name, content) { const p = join(sandbox, name); await mkdir(dirname(p), { recursive: true }); await writeFile(p, content); }

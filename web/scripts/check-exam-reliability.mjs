@@ -102,3 +102,26 @@ if(process.argv.includes('--unit')){
  try{await createApiClient(async()=> 'fixture-only')('/listening/attempts/fixture/submit',undefined,{method:'POST',body:{}});assert.fail('422 must reject');}catch(e){assert(e instanceof ClientError);assert.equal(e.code,'request_validation_error');assert.deepEqual(JSON.parse(JSON.stringify(e.detail)),[{loc:['body','answers'],type:'extra_forbidden'}]);assert(!JSON.stringify(e).includes('must-not-retain'));}
  console.log(JSON.stringify({validationDiagnostics:'loc/type preserved, input discarded PASS'}));
 }
+
+// Browser-backed regression for delayed heartbeat and cross-tab fencing.
+if(process.argv.includes('--storage')){
+ const {createServer}=await import('node:http');
+ const {chromium,webkit}=req('@playwright/test');
+ const code=ts.transpileModule(readFileSync(join(web,'src/features/reading/exam/draft-storage.ts'),'utf8'),{compilerOptions:{module:1,target:99}}).outputText;
+ const server=createServer((q,r)=>r.end('<!doctype html><title>Isolated draft storage</title>'));await new Promise(r=>server.listen(0,'127.0.0.1',r));const rows=[];
+try{for(const [name,engine]of [['chromium',chromium],['webkit',webkit]]){const browser=await engine.launch({headless:true});try{const context=await browser.newContext(),a=await context.newPage(),b=await context.newPage();
+for(const page of [a,b]){await page.goto(`http://127.0.0.1:${server.address().port}`);await page.evaluate(code=>{const out={};new Function('exports',code)(out);window.storage=out;window.shift=0;const clock=Date.now;Date.now=()=>clock()+window.shift;},code);}
+const self=await a.evaluate(async()=>{const s=window.storage.browserDraftStore('A','attempt','hash','tab-A');window.writer=s;await s.acquire();await s.write({uid:'A',revision:1,answers:{q:'first'}});window.shift=10000;try{await s.write({uid:'A',revision:2,answers:{q:'second'}});return {pass:true};}catch(e){return {pass:false,reason:e.message}}});
+await a.evaluate(()=>window.shift=20000);await b.evaluate(()=>window.shift=20000);
+const takeover=await b.evaluate(async()=>{const s=window.storage.browserDraftStore('A','attempt','hash','tab-B');window.writer=s;const acquired=await s.acquire();if(acquired)await s.write({uid:'A',revision:3,answers:{q:'other-tab'}});return acquired;});
+const fenced=await a.evaluate(async()=>{try{await window.writer.write({uid:'A',revision:4,answers:{q:'stale'}});return false;}catch{return true}});
+const isolation=await a.evaluate(async()=>{const s=window.storage.browserDraftStore('B','attempt','hash','tab-C');await s.acquire();return await s.read()===undefined;});
+rows.push({browser:name,selfExpiredWrite:self,takeover,fenced,isolation});await context.close();}finally{await browser.close();}}
+console.log(JSON.stringify(rows,null,2));assert(rows.every(x=>x.selfExpiredWrite.pass&&x.takeover&&x.fenced&&x.isolation));}finally{await new Promise(r=>server.close(r));}}
+
+if(process.argv.includes('--unit')){
+ const {ids,initial}=fixture('reading'),calls=[];let server=structuredClone(initial);
+ const {ReliableAnswers}=loadController('src/features/reading/exam/reliable-answers.ts',null);
+ const c=new ReliableAnswers(initial,{uid:'timer-fixture',store:fakeStore(),get:async()=>{calls.push('GET');return structuredClone(server)},save:async event=>{calls.push('sync');await new Promise(r=>setTimeout(r,100));server={...server,answers:{...server.answers,...event.answers},version:server.version+1};return structuredClone(server)},submit:async()=>{throw Error('Timer refresh cannot invent Submit')}});
+ try{await c.initialize();c.change({[ids[0]]:'last-before-zero'});await c.refresh();assert.equal(calls[0],'sync');assert.equal(server.answers[ids[0]],'last-before-zero');console.log('Timer refresh sends the dirty final answer before GET; delayed response retained PASS');}finally{c.dispose();}
+}

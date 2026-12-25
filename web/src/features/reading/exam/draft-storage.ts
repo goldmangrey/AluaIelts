@@ -50,8 +50,10 @@ export function browserDraftStore(uid:string, id:string, hash:string, owner:stri
       if(revoked.has(uid))throw Error("Account changed");
       const database=await db();
       await new Promise<void>((resolve,reject)=>{
-        const tx=database.transaction(["drafts","leases"],"readwrite");const r=tx.objectStore("leases").get(key);
-        r.onsuccess=()=>{if(revoked.has(uid)||r.result?.owner!==owner||r.result.expires<=Date.now()){tx.abort();return}const drafts=tx.objectStore("drafts");const previous=drafts.get(key);previous.onsuccess=()=>{if(previous.result&&previous.result.revision>value.revision){tx.abort();return}drafts.put({...value,key})}};
+        const tx=database.transaction(["drafts","leases"],"readwrite");const leases=tx.objectStore("leases"),r=leases.get(key);
+        r.onsuccess=()=>{if(revoked.has(uid)||r.result?.owner!==owner){tx.abort();return}
+          // A throttled owner may renew its own expired lease atomically, never a stolen lease.
+          leases.put({...r.result,expires:Date.now()+3000});const drafts=tx.objectStore("drafts");const previous=drafts.get(key);previous.onsuccess=()=>{if(previous.result&&previous.result.revision>value.revision){tx.abort();return}drafts.put({...value,key})}};
         const timer=setTimeout(()=>{tx.abort();reject(new Error("Local storage timed out"))},5000);
         tx.oncomplete=()=>{clearTimeout(timer);resolve()};tx.onerror=()=>{clearTimeout(timer);reject(tx.error)};tx.onabort=()=>{clearTimeout(timer);reject(new Error("Local draft lease expired. Reload to recover safely."))};
       });
