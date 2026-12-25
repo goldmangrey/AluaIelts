@@ -1,14 +1,16 @@
 # Alua release / rollback — verified preparation (2026-12-26, Asia/Almaty)
 
-Status: **Local application/schema rollback rehearsal PASS; production commands below are NOT executed.**
-Stage 5B remains blocked by an external Cloudflare account prerequisite; details are in the private owner handoff.
+Status: **Stage 5B deployed and smoke-tested on 2026-12-26 (Asia/Almaty).**
+The owner confirmed the Cloudflare account prerequisite was resolved; upload/deployment succeeded.
+See the Stage 5B operational record at the end for active versions and rollback targets.
 The original Stage 0 full-configuration recovery procedure is retained below as disaster recovery.
 For this release, use the narrower Stage 5A procedure at the end; never run the old rollback script.
-No rollback, restart, deployment, migration or configuration change was performed.
+The Stage 0/5A sections below are historical preparation; Stage 5B performed the
+authorized migration, Alua service switch and Worker deployment. No rollback was needed.
 Existing `deploy/stage1/rollback-safe.sh` must not be used: its October release is
 not this baseline and later drop-ins override its `20-stage1-release.conf`.
 
-## Pinned working versions
+## Previous production versions — retained rollback targets
 
 - Oracle `oracle-alua`: `/opt/alua/releases/ai-review-20261207`.
 - `alua-api.service`: direct WorkingDirectory/ExecStart to that release; no active symlink.
@@ -310,3 +312,33 @@ use `scripts/ai-cache-metrics.py` for existing telemetry without exposing essays
 raw answers, tokens, prompts or responses. Roll back immediately on reproducible
 data loss, auth/isolation breach, persistent 5xx or critical exam regression.
 Do not claim success from health alone. No Stage 5B step was executed in Stage 5A.
+
+## Stage 5B — actual operational record (2026-12-26, Asia/Almaty)
+
+Active application SHA: `1be5cb499c2a82ca9ae469100f99a14447ef796c`.
+Backend: `/opt/alua/releases/alua-stabilization-1be5cb499c2a`.
+Worker: `4db8b5fb-435d-419b-9257-0e0369e16c49`, 100% frontend traffic.
+Database: `20261222_0017`. Shared AI canary remains **5%**.
+
+The approved switch used only the final 40-`z` Alua override documented above.
+Its digest and all 33 previous directory-file hashes were rechecked after deployment;
+the original unit, previous release and `.venv` remain intact. Recovery state is
+`/var/backups/alua/stage5b-1be5cb499c2a/release-state.json` on Oracle. Read that
+state and verify hashes immediately before using the one-file backend rollback.
+The previous Worker version `e564b5aa-b584-4d06-9daa-fa91a71b98c1` was fetched
+successfully again after deployment, and remains the exact frontend rollback target.
+Use the documented `versions deploy <previous-version>@100%` command; retain
+schema 0017. Never restore a stale dump over new learner data for ordinary rollback.
+
+Fresh encrypted DB/config copies are outside Git under
+`~/Backups/Alua/stage5b-20261225T202533Z/` (directory timestamp is UTC).
+SHA256SUMS, authenticated decryption, `pg_restore --list` and a complete restore
+into a disposable local PostgreSQL cluster passed. No previous backup was removed.
+No production rollback or database restore was performed. The existing 8011
+candidate service was left untouched; the temporary smoke candidate used 18011
+and only its own process group was terminated. No other application was restarted.
+
+The Stage 5A isolated old → candidate → old application rehearsal remains the
+backward-compatibility evidence; production application rollback was not exercised.
+Real deployment/smoke/monitoring results and remaining verification limits are
+recorded in `ALUA_STABILIZATION_PROGRESS.md`.

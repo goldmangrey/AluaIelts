@@ -757,3 +757,102 @@ Remaining release blocker: the owner must resolve the private Cloudflare account
 prerequisite before production deployment. No security/model/design/Speaking
 upgrade, canary expansion, infrastructure change, production migration, restart,
 service switch, Worker upload/deploy, paid AI call or Stage 5B action occurred.
+
+## Stage 5B — production deployment completed (2026-12-26, Asia/Almaty)
+
+**STAGE 5B COMPLETE — PRODUCTION DEPLOYED AND VERIFIED.**
+Application SHA: **1be5cb499c2a82ca9ae469100f99a14447ef796c**. No application
+source, dependencies, models, routing or design changed during deployment.
+The owner explicitly confirmed the Cloudflare account prerequisite resolved;
+Billing API was not retried, no payment/subscription settings were changed,
+and the actual Worker upload and deployment were accepted.
+
+### LIVE VERIFIED
+
+- Preflight found no new production hotfix/source/config drift. The pinned release
+  and remote integration SHA matched, and origin/main had no independent changes.
+- A fresh consistent PostgreSQL custom-format dump was encrypted with the existing
+  age mechanism and streamed off Oracle into protected local storage:
+  `~/Backups/Alua/stage5b-20261225T202533Z/`. DB archive SHA-256:
+  `cdbbd0e8c08774f48b95da65b9804bb139e79e5aa12f1e8cce4ae5374db6e02a`.
+  Encrypted configuration archive SHA-256:
+  `f16537614510d499c8b5f21d90a685f21e397a990bae3cb7ec5ac7e0c475417c`.
+  Checksums and complete authenticated decryption passed; old backups were retained.
+- Backend changed from `/opt/alua/releases/ai-review-20261207` to the separate
+  `/opt/alua/releases/alua-stabilization-1be5cb499c2a`. All 3065 pinned backend
+  source files matched. Candidate smoke on loopback 18011 passed before switching.
+  Only the Alua service was restarted; restart-to-health was 2.832 seconds.
+  Effective cwd/executable are the candidate, and 24 runtime variables were preserved.
+  Existing original unit/33 directory files, shared storage/audio and old releases
+  were retained. The unrelated existing 8011 service was not modified.
+- One Alembic head; bounded migration `20261207_0016` → `20261222_0017` succeeded.
+  No lock wait, data deletion, mass recalculation or limit reset was performed.
+- Worker changed from `e564b5aa-b584-4d06-9daa-fa91a71b98c1` to
+  **`4db8b5fb-435d-419b-9257-0e0369e16c49`**, **100% frontend traffic**.
+  Upload preceded activation; 14 bindings/secrets matched, 38 baseline hashed asset
+  paths were retained. An atomic switch avoided mixed HTML/asset versions without
+  affinity routing. Shared AI canary stayed **5%**, independently of frontend traffic.
+- Public production smoke: Chromium desktop and WebKit mobile, seven pages each;
+  14 visits, zero browser exceptions/HTTP 5xx observations, no horizontal overflow.
+- With explicit owner permission, an isolated browser used the owner's existing
+  Firebase identity for **three fresh QA attempts only**. Real Firebase custom-token
+  sign-in, session restoration, forced token refresh, logout and re-login passed.
+  Interactive password/Google popup entry was not exercised. No QA identity was
+  created and no old learner work was edited.
+- Reading catalogue: 72 total, 69 open; three closed exams stayed closed. New QA
+  Reading: real UI autosave, refresh/resume, Submit, Results, read-only Review and
+  History passed, **40/40, Band 9**. Corrected exam detail and task image loading checked.
+- Listening: 72 exams, 288/288 available audio parts. New QA Listening: actual audio
+  playback, pause, seek, refresh/resume, part switch, Submit and Review passed,
+  **40/40, Band 9**. No timestamp/provenance gate was relaxed.
+- Writing: new synthetic QA essay autosaved, survived refresh, submitted and reopened
+  unchanged; recovery reported retryable. Its automatic assessment request was
+  blocked **before dispatch**, so no new numerical score or live inference is claimed.
+- Existing personal Listening review fetched twice: `cached=true`, identical saved
+  response, **0 new provider calls**. Missing private attempt returns 404;
+  unauthenticated protected routes return 401. No new LLM/Translate/assessment calls.
+- Immediately before/after migration, user-facing aggregate counts were unchanged.
+  After QA: profiles **1679**, Reading **1054** (was1053), Listening **1257** (was1256),
+  Writing **392** (was391), saved reviews **952**, completed Writing assessments **33**,
+  progress rows **1**, shared reviews/jobs **2/2**. Increases are exactly the three QA
+  attempts; counts do not claim a byte-for-byte audit of every learner row.
+- Key live Reading/Listening catalogues, Reading workspace and Writing Editor were
+  visually compared with the preserved design baseline. No unsolicited design
+  regression observed; task/text/answer/scroll/completion state differences are expected.
+  This was selective production smoke, not a fresh 18-screen pixel-equality claim.
+- Monitoring sampled production for **600 seconds**, 21:02:23–21:12:23 UTC, after full
+  activation confirmed at21:01:29 UTC. Health/home were200; protected proxy401 expected.
+  Backend restarts0, journal priority errors0, unhandled/database errors0; memory
+  approximately140MB during that window, later173MB; final DB connections1active/2idle.
+  Cloudflare analytics 21:01:29–21:21:23 UTC: **752 requests, 0 Worker runtime errors**;
+  statuses include success/clientDisconnected. Runtime error counts are not a complete
+  account-wide HTTP5xx metric. No production load test was run.
+- Old backend/venv, original config and previous immutable Worker remain available;
+  rollback was not needed. Schema0017 is retained for code rollback; no stale dump
+  replacement is the normal recovery path. Exact commands/state are in ALUA_ROLLBACK.md.
+
+### LOCALLY VERIFIED / limits
+
+The fresh production archive additionally passed `pg_restore --list` and a full
+restore into a disposable socket-only PostgreSQL cluster, with revision0016 and
+all six checked aggregate counts matching. Stage5A production-build fingerprints
+matched the pinned release, including the production public configuration, so the
+same verified artifact was uploaded. Stage0–4 regression and Stage5A old/candidate/old
+schema rehearsal evidence remain valid; identical heavy suites were not rerun.
+
+**NOT VERIFIED live:** new provider inference, new Writing Band/criteria generation,
+new Smart Translate generation, cross-user shared-cache hits and a second account
+isolation flow. Free quota without paid-overage risk was not confirmed; no mock
+success is presented as live inference. Local acceptance tests cover these contracts.
+Historical Listening timestamp/provenance and incomplete-source restrictions remain.
+No critical regression or release blocker was observed in the verified scope.
+
+GitHub finalization fast-forwarded remote main to the exact application SHA above,
+with annotated tag `release/alua-stabilization-20261226` pointing to that SHA.
+Remote main and the peeled tag target were verified after push.
+The integration branch receives this subsequent documentation-only record;
+production artifacts and main stay pinned to the actual deployed application.
+GitHub workflows/hooks/environments were rechecked:0/0/0; Stage5A's independent
+Cloudflare UI check found no connected Git repository. The original dirty main
+worktree and its local branch ref are intentionally untouched. No force push,
+model/orchestrator upgrade, Speaking change, DNS change or further stage was started.
