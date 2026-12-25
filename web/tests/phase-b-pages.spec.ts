@@ -47,7 +47,8 @@ test("restored premium home uses the original four objects and login styling", a
     expect(await card.evaluate(el => getComputedStyle(el).borderRadius)).not.toBe("7px");
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole("heading", {name:"Practice tests."}).click();
+  await expect(page.getByRole("heading", {name:"Let's make IELTS a little easier."})).toBeVisible();
+  await page.locator('#home-title').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `.next/design-restoration/Home-${info.project.name}.png`, fullPage: true });
   await nav.getByRole("link", { name: "Reading, 3 passages, 40 questions", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Reading." })).toBeVisible();

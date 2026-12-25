@@ -20,7 +20,16 @@ test("real-config Workers pages hydrate, Firebase initialization settles, all dy
    const response=await page.goto(path);expect(response?.status(),path).toBe(200);
    if(path==="/")await expect(page.getByRole("link",{name:/Reading/})).toBeVisible();
    else if(path==="/login")await expect(page.getByRole("button",{name:"Log in",exact:true})).toBeEnabled();
-   else await expect(page.getByRole("link",{name:"Log in",exact:true}).last()).toBeVisible();
+   else if(path==="/reading"||path.startsWith("/reading/cambridge-18")) {
+     await expect(page.getByRole('region',{name:'reading public catalog'})).toBeVisible();
+     await expect(page.getByRole('link',{name:'Get started',exact:true})).toHaveAttribute('href','/login');
+   } else if(path.endsWith('/11111111-2222-4333-8444-555555555555')) {
+     await expect(page.getByRole('heading',{name:'Log in to continue your test.'})).toBeVisible();
+     await expect(page.getByRole('link',{name:'Log in',exact:true}).last()).toHaveAttribute('href',/^\/login\?next=/);
+   } else {
+     await expect(page.getByRole('region',{name:'Sign in to Alua'})).toBeVisible();
+     await expect(page.getByRole('link',{name:'More sign-in options',exact:true})).toHaveAttribute('href',/^\/login\?next=/);
+   }
    await expect(page.getByText(/Loading (practice tests|your Reading)/)).toHaveCount(0);
    await expect(page.getByText(/isn’t configured yet/)).toHaveCount(0);
  }
