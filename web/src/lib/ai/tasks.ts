@@ -11,7 +11,7 @@ export const tasks = {
   ai_progress_chat: {active: false, sensitive: true, deadline: 0, tokens: 0, temperature: 0, attempts: [], models},
   exercise_generation: {active: false, sensitive: true, deadline: 0, tokens: 0, temperature: 0, attempts: [], models},
   reading_review: {active: true, sensitive: true, deadline: 45_000, tokens: 2400, temperature: .2, attempts: [18_000,12_000,8_000,7_000], models},
-  writing_assessment: {active: true, sensitive: true, deadline: 60_000, tokens: 3200, temperature: .1, attempts: [25_000,35_000,8_000,7_000], models},
+  writing_assessment: {active: true, sensitive: true, deadline: 40_000, tokens: 5000, temperature: .1, attempts: [35_000,35_000,8_000,7_000], models},
   speaking_assessment: {active: false, sensitive: true, deadline: 0, tokens: 0, temperature: 0, attempts: [], models},
 } as const;
 export type Task = keyof typeof tasks;

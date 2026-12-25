@@ -219,8 +219,12 @@ def test_writing_postgres(system, monkeypatch):
     assert client.get(path, headers=h).json()["assessment"] is None
     assert (
         client.post(complete, **signed(complete, h, {"lease": lease})).json()["ai_status"]
-        == "AI_UNAVAILABLE"
+        == "provider_unavailable"
     )
+    from app.modules.writing.models import WritingAttemptRow
+
+    with db.session() as s:
+        s.get(WritingAttemptRow, aid).ai_retry_at = None
     lease = client.post(claim, **signed(claim, h, {})).json()["lease"]
     result = client.post(
         complete,
@@ -236,6 +240,7 @@ def test_writing_postgres(system, monkeypatch):
     assert cached["cached"]
     assert cached["attempt"]["assessment"] == result.json()["assessment"]
     assert client.post(complete, **signed(complete, foreign, dict(lease=lease))).status_code == 404
+    assert client.post(claim, **signed(claim, foreign, {})).status_code == 404
     second = create(client, h)
     assert second["id"] != aid
     assert client.get(path, headers=h).json()["assessment"] == result.json()["assessment"]
@@ -327,44 +332,63 @@ counting course registrations."""
 LIVE_ESSAY = "\n\n".join(" ".join(p.split()) for p in LIVE_ESSAY.strip().split("\n\n"))
 
 
-def test_writing_distinguishes_attempt_and_hourly_caps(system, monkeypatch):
+def test_writing_recovers_legacy_exhausted_and_enforces_real_window(system, monkeypatch):
     from datetime import UTC, datetime, timedelta
 
-    from app.modules.writing.models import WritingAttemptRow
+    from app.modules.writing.models import WritingAssessmentRunRow, WritingAttemptRow
 
     db, client, _ = system
     monkeypatch.setenv("WRITING_BRIDGE_SECRET", "w" * 64)
     import_tasks(db)
     owner, _ = bootstrap(client, "husband")
     h = headers(owner)
-    rows = []
-    for _ in range(4):
-        a = create(client, h)
-        path = BASE + "/attempts/" + a["id"]
-        client.put(path, headers=h, json={"expected_version": 0, "essay": ESSAY})
-        client.post(path + "/submit", headers=h, json={"expected_version": 1})
-        rows.append(a["id"])
-    now = datetime.now(UTC)
+    a = create(client, h)
+    path = BASE + "/attempts/" + a["id"]
+    client.put(path, headers=h, json={"expected_version": 0, "essay": ESSAY})
+    client.post(path + "/submit", headers=h, json={"expected_version": 1})
     with db.session() as s:
-        for aid, count, age in zip(rows[:3], [3, 2, 1], [10, 20, 30], strict=True):
-            a = s.get(WritingAttemptRow, aid)
-            a.ai_calls = count
-            a.ai_started_at = now - timedelta(minutes=age)
-    path = BASE + "/attempts/" + rows[0] + "/assessment/claim"
-    limit = client.post(path, **signed(path, h, {}))
-    assert limit.status_code == 429
-    assert limit.json()["error"]["code"] == "writing_attempt_limit"
-    assert limit.json()["error"]["retryable"] is False
-    assert "retry-after" not in limit.headers
-    path = BASE + "/attempts/" + rows[3] + "/assessment/claim"
-    window = client.post(path, **signed(path, h, {}))
-    assert window.status_code == 429
-    assert window.json()["error"]["code"] == "writing_rate_limited"
-    assert 1790 <= int(window.headers["retry-after"]) <= 1800
+        row = s.get(WritingAttemptRow, a["id"])
+        row.ai_calls = 99
+        row.ai_status = "pending"
+        row.ai_started_at = datetime.now(UTC) - timedelta(days=40)
+    recovered = client.get(path, headers=h).json()
+    assert recovered["ai_status"] == "transport_error"
+    assert recovered["recovery"]["retryable"] and recovered["essay"] == ESSAY
+    claim_path, complete_path = path + "/assessment/claim", path + "/assessment/complete"
+    for index in range(3):
+        claimed = client.post(claim_path, **signed(claim_path, h, {}))
+        assert claimed.status_code == 200, claimed.text
+        lease = claimed.json()["lease"]
+        failed = client.post(
+            complete_path,
+            **signed(
+                complete_path,
+                h,
+                {
+                    "lease": lease,
+                    "failure_kind": "invalid_response",
+                    "provider_calls": 2,
+                },
+            ),
+        )
+        assert failed.status_code == 200
+        blocked = client.post(claim_path, **signed(claim_path, h, {}))
+        assert blocked.status_code == 429
+        assert blocked.json()["error"]["code"] == "writing_retry_cooldown"
+        assert blocked.json()["error"]["retryable"] is True
+        with db.session() as s:
+            s.get(WritingAttemptRow, a["id"]).ai_retry_at = None
+    blocked = client.post(claim_path, **signed(claim_path, h, {}))
+    assert blocked.status_code == 429
+    assert blocked.json()["error"]["code"] == "writing_rate_limited"
+    assert 3500 < int(blocked.headers["retry-after"]) <= 3600
     with db.session() as s:
-        assert s.get(WritingAttemptRow, rows[0]).ai_calls == 3
-        assert s.get(WritingAttemptRow, rows[3]).ai_calls == 0
-        assert s.get(WritingAttemptRow, rows[0]).essay == ESSAY
+        from sqlalchemy import select
+
+        for run in s.scalars(select(WritingAssessmentRunRow)):
+            run.started_at -= timedelta(hours=2)
+        assert s.get(WritingAttemptRow, a["id"]).ai_calls == 102
+    assert client.post(claim_path, **signed(claim_path, h, {})).status_code == 200
 
 
 def test_writing_persists_typed_failure_without_assessment(system, monkeypatch):
@@ -760,7 +784,9 @@ def test_v4_validates_all_evidence_before_display_normalization():
     raw["top_improvements"] = [dict(action=criterion["improvement"], quote=sentences[-1])]
     result = validate_assessment(raw, essay)
     assert [a["quote"] for a in result["criteria"][0]["evidence"]] == [
-        sentences[0], sentences[1], sentences[-1]
+        sentences[0],
+        sentences[1],
+        sentences[-1],
     ]
     assert all(len(c["evidence"]) == 3 for c in result["criteria"])
     for field in ("band", "strength", "limitation", "descriptor_fit", "improvement"):
@@ -768,3 +794,190 @@ def test_v4_validates_all_evidence_before_display_normalization():
     raw["criteria"][0]["evidence"][-1] = dict(quote="Fabricated.", start=0, end=11)
     with pytest.raises(ValueError, match="quote_mismatch"):
         validate_assessment(raw, essay)
+
+
+@pytest.mark.parametrize(
+    "old_status", ["idle", "invalid_response", "rate_limited", "provider_unavailable", "pending"]
+)
+def test_recovery_fences_old_leases_and_preserves_completed(system, monkeypatch, old_status):
+    from datetime import UTC, datetime, timedelta
+
+    from app.modules.writing.models import WritingAttemptRow
+
+    db, client, _ = system
+    monkeypatch.setenv("WRITING_BRIDGE_SECRET", "w" * 64)
+    import_tasks(db)
+    owner, _ = bootstrap(client, "husband")
+    h = headers(owner)
+    a = create(client, h)
+    path = BASE + "/attempts/" + a["id"]
+    client.put(path, headers=h, json={"expected_version": 0, "essay": ESSAY})
+    client.post(path + "/submit", headers=h, json={"expected_version": 1})
+    old_lease = str(uuid4())
+    with db.session() as s:
+        row = s.get(WritingAttemptRow, a["id"])
+        row.ai_status, row.ai_lease, row.ai_calls = old_status, old_lease, 14
+        row.ai_started_at = datetime.now(UTC) - timedelta(days=40)
+    claim_path, complete_path = path + "/assessment/claim", path + "/assessment/complete"
+    assert client.get(path, headers=h).json()["recovery"]["retryable"]
+    assert (
+        client.post(complete_path, **signed(complete_path, h, {"lease": old_lease})).status_code
+        == 409
+    )
+    new = client.post(claim_path, **signed(claim_path, h, {})).json()
+    assert client.get(path, headers=h).json()["recovery"]["retryable"] is False
+    assert (
+        client.post(complete_path, **signed(complete_path, h, {"lease": old_lease})).status_code
+        == 409
+    )
+    body = dict(
+        lease=new["lease"], review=assessment(), provider="groq", model="mock", provider_calls=1
+    )
+    success = client.post(complete_path, **signed(complete_path, h, body)).json()
+    # A late failure is acknowledged with the saved success, never allowed to overwrite it.
+    assert (
+        client.post(complete_path, **signed(complete_path, h, {"lease": old_lease})).json()
+        == success
+    )
+    assert client.post(claim_path, **signed(claim_path, h, {})).json()["cached"]
+    assert client.get(path, headers=h).json() == success
+    assert client.get(BASE + "/attempts", headers=h).json()["items"][0] == success
+    assert success["essay"] == ESSAY
+
+
+def test_writing_incremental_migration_preserves_existing_0016_data(system):
+    """Exercise an actual pre-0017 schema, not just metadata-created fresh tables."""
+    from sqlalchemy import text
+
+    from alembic import command
+
+    db, client, cfg = system
+    import_tasks(db)
+    owner, _ = bootstrap(client, "husband")
+    h = headers(owner)
+    a = create(client, h)
+    path = BASE + "/attempts/" + a["id"]
+    saved = client.put(path, headers=h, json={"expected_version": 0, "essay": ESSAY}).json()
+    with db.engine.begin() as connection:
+        connection.execute(text("DROP TABLE writing_assessment_runs"))
+        connection.execute(text("ALTER TABLE writing_attempts DROP COLUMN ai_retry_at"))
+    command.stamp(cfg, "20261207_0016")
+    command.upgrade(cfg, "head")
+    after = client.get(path, headers=h).json()
+    assert after["essay"] == saved["essay"] and after["version"] == saved["version"]
+    assert after["assessment"] is None
+    # Application rollback keeps the additive schema and accounting, then upgrade is safe again.
+    command.downgrade(cfg, "20261207_0016")
+    command.upgrade(cfg, "head")
+    assert client.get(path, headers=h).json()["essay"] == ESSAY
+
+
+def test_writing_concurrent_admission_never_overbooks_owner_budget(system, monkeypatch):
+    db, client, _ = system
+    monkeypatch.setenv("WRITING_BRIDGE_SECRET", "w" * 64)
+    import_tasks(db)
+    owner, _ = bootstrap(client, "husband")
+    h = headers(owner)
+    paths = []
+    for _ in range(6):
+        a = create(client, h)
+        path = BASE + "/attempts/" + a["id"]
+        client.put(path, headers=h, json={"expected_version": 0, "essay": ESSAY})
+        client.post(path + "/submit", headers=h, json={"expected_version": 1})
+        paths.append(path + "/assessment/claim")
+    with ThreadPoolExecutor(6) as pool:
+        responses = list(pool.map(lambda path: client.post(path, **signed(path, h, {})), paths))
+    assert sorted(r.status_code for r in responses) == [200, 200, 200, 429, 429, 429]
+
+
+def test_writing_missing_lease_time_is_recoverable_and_unicode_counts_match(system, monkeypatch):
+    from app.modules.writing.models import WritingAttemptRow
+
+    db, client, _ = system
+    monkeypatch.setenv("WRITING_BRIDGE_SECRET", "w" * 64)
+    import_tasks(db)
+    owner, _ = bootstrap(client, "husband")
+    h = headers(owner)
+    a = create(client, h)
+    path = BASE + "/attempts/" + a["id"]
+    client.put(path, headers=h, json={"expected_version": 0, "essay": ESSAY})
+    client.post(path + "/submit", headers=h, json={"expected_version": 1})
+    with db.session() as s:
+        row = s.get(WritingAttemptRow, a["id"])
+        row.ai_status, row.ai_started_at = "pending", None
+    assert client.get(path, headers=h).json()["recovery"]["retryable"]
+    claim_path = path + "/assessment/claim"
+    assert client.post(claim_path, **signed(claim_path, h, {})).status_code == 200
+    assert words("cafe\u0301 work") == words("café work") == 2
+
+
+def test_failed_storage_commit_recovers_after_restart_without_losing_essay(system, monkeypatch):
+    from contextlib import contextmanager
+    from datetime import UTC, datetime, timedelta
+
+    from fastapi.testclient import TestClient
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.main import create_app
+    from app.modules.writing.models import WritingAttemptRow
+
+    db, client, _ = system
+    monkeypatch.setenv("WRITING_BRIDGE_SECRET", "w" * 64)
+    import_tasks(db)
+    owner, _ = bootstrap(client, "husband")
+    h = headers(owner)
+    a = create(client, h)
+    path = BASE + "/attempts/" + a["id"]
+    client.put(path, headers=h, json={"expected_version": 0, "essay": ESSAY})
+    client.post(path + "/submit", headers=h, json={"expected_version": 1})
+    claim_path, complete_path = path + "/assessment/claim", path + "/assessment/complete"
+    lease = client.post(claim_path, **signed(claim_path, h, {})).json()["lease"]
+    original = db.session
+
+    @contextmanager
+    def failing_commit():
+        with original() as session:
+            yield session
+            raise SQLAlchemyError("Synthetic commit failure; no private SQL parameters.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "session", failing_commit)
+        failed = client.post(
+            complete_path,
+            **signed(
+                complete_path,
+                h,
+                dict(
+                    lease=lease,
+                    review=assessment(),
+                    provider="groq",
+                    model="mock",
+                    provider_calls=1,
+                ),
+            ),
+        )
+        assert failed.status_code == 503
+    with db.session() as session:
+        row = session.get(WritingAttemptRow, a["id"])
+        assert row.assessment is None and row.essay == ESSAY
+        row.ai_started_at = datetime.now(UTC) - timedelta(minutes=4)
+    with TestClient(create_app()) as restarted:
+        recovered = restarted.get(path, headers=h).json()
+        assert recovered["essay"] == ESSAY and recovered["recovery"]["retryable"]
+        lease = restarted.post(claim_path, **signed(claim_path, h, {})).json()["lease"]
+        completed = restarted.post(
+            complete_path,
+            **signed(
+                complete_path,
+                h,
+                dict(
+                    lease=lease,
+                    review=assessment(),
+                    provider="groq",
+                    model="mock",
+                    provider_calls=1,
+                ),
+            ),
+        )
+        assert completed.status_code == 200
+        assert completed.json()["assessment"]["estimated_band"] == 6

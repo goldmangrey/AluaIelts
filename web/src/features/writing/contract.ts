@@ -8,8 +8,8 @@ export interface Criterion {name:typeof criteria[number];band:number;rationale_e
 export interface Issue extends Anchor {category:'grammar_error'|'lexical_error'|'coherence'|'style_suggestion';why:string;better:string;explanation_ru?:string;corrected_translation_ru?:string;target?:Target;correction_type?:'required'|'optional';necessity?:string}
 export interface Review {criteria:Criterion[];top_improvements:{action:string;quote:string;target?:Target|null}[];issues:Issue[];uncertainty:string;quality_policy?:typeof QUALITY_POLICY|'writing-accuracy-v3'|'writing-accuracy-v2';task_understanding?:TaskUnderstanding}
 export interface Task {id:string;title:string;topic_id:string;essay_type:string;practice_prompt:string;task_requirements:string[];dataset_version:string}
-export interface Attempt {id:string;task_id:string;task:Task;essay:string;version:number;word_count:number;status:'draft'|'submitted';updated_at:string;created_at:string;ai_status:string;assessment:(Review&{estimated_band:number;provider:string;model:string;assessed_at:string;essay_version:number})|null}
-export const wordCount=(s:string)=>(s.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu)||[]).length;
+export interface Attempt {id:string;task_id:string;task:Task;essay:string;version:number;word_count:number;status:'draft'|'submitted';updated_at:string;created_at:string;ai_status:string;recovery?:{retryable:boolean;retry_at:string|null};assessment:(Review&{estimated_band:number;provider:string;model:string;assessed_at:string;essay_version:number})|null}
+export const wordCount=(s:string)=>(s.normalize('NFC').match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu)||[]).length;
 function object(v:unknown,keys:string[],optional:string[]=[]):Record<string,unknown>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!keys.includes(k)&&!optional.includes(k))||keys.some(k=>!(k in v)))throw Error('schema');return v as Record<string,unknown>;}
 function text(v:unknown){if(typeof v!=='string'||v.length<3||v.length>1200)throw Error('text');}
 export function validateReview(output:unknown,essay:string):Review {
@@ -52,7 +52,19 @@ function validateTarget(value:unknown,quotes:string[],better?:string,required=fa
  if(better!==undefined&&!better.includes(t.replacement as string))throw Error('target_replacement_mismatch');
 }
 /** Exact UTF-16 source candidates: the model copies anchors rather than inventing offsets. */
-export function evidenceCandidates(essay:string):Anchor[]{return Array.from(essay.matchAll(/[^.!?]+(?:[.!?]+|$)/g)).flatMap(m=>{const quote=m[0].trim();if(quote.length<3||quote.length>1200)return [];const start=m.index!+m[0].indexOf(quote);return [{quote,start,end:start+quote.length}];});}
+export function evidenceCandidates(essay:string):Anchor[]{
+ const anchors:Anchor[]=[];
+ for(const m of essay.matchAll(/[^.!?]+(?:[.!?]+|$)/g)){
+  let offset=0;
+  while(offset<m[0].length){
+   let end=Math.min(offset+1100,m[0].length);
+   if(end<m[0].length){const space=m[0].lastIndexOf(' ',end);if(space>offset)end=space;else if(/[\uD800-\uDBFF]/.test(m[0][end-1]!))end--;}
+   const part=m[0].slice(offset,end),quote=part.trim(),start=m.index!+offset+part.indexOf(quote);
+   if(quote.length>=3)anchors.push({quote,start,end:start+quote.length});offset=end;
+  }
+ }
+ return anchors;
+}
 
 /** Model selects immutable source IDs. Additional/generated quotes or offsets are rejected. */
 export function validateLegacyModelReview(output:unknown,essay:string):Review {
@@ -70,7 +82,7 @@ export function validateModelReview(output:unknown,essay:string):Review {
  const r=object(raw,['criteria','issues']),byName=object(r.criteria,[...criteria]),anchors=evidenceCandidates(essay);
  const resolve=(id:unknown)=>{if(typeof id!=='string'||!/^s(?:0|[1-9]\d*)$/.test(id))throw Error('candidate_id');const a=anchors[Number(id.slice(1))];if(!a)throw Error('candidate_id');return a;};
  const top:Review['top_improvements']=[];
- const rows=criteria.map(name=>{const c=object(byName[name],['strength','limitation','descriptor_fit','evidence','band','improvement']);
+ const rows=criteria.map(name=>{const c=object(byName[name],['strength','descriptor_fit','evidence','band'],['limitation','improvement']);c.limitation??=null;c.improvement??=null;
   ['strength','descriptor_fit'].forEach(k=>text(c[k]));if(c.limitation!==null)text(c.limitation);
   if(!Array.isArray(c.evidence)||!c.evidence.length||new Set(c.evidence).size!==c.evidence.length)throw Error('evidence');
   const evidence=c.evidence.map(resolve);let action:null|string=null,quote:null|string=null;
@@ -78,7 +90,7 @@ export function validateModelReview(output:unknown,essay:string):Review {
   return {name,strength:c.strength,limitation:c.limitation,descriptor_fit:c.descriptor_fit,evidence:displayEvidence(evidence,quote),band:c.band,improvement:action,improvement_quote:quote};
  });
  if(!Array.isArray(r.issues)||r.issues.length>8)throw Error('issues');
- const issues=r.issues.map(value=>{const i=object(value,['candidate_id','original','correction','category','why']),a=resolve(i.candidate_id);shortText(i.original);shortText(i.correction);text(i.why);const original=i.original as string,at=a.quote.indexOf(original);if(at<0||at!==a.quote.lastIndexOf(original))throw Error('issue_source');return {quote:original,start:a.start+at,end:a.start+at+original.length,category:i.category,why:i.why,better:i.correction};});
+ const issues=r.issues.map(value=>{const i=object(value,['candidate_id','original','correction','category','why'],['occurrence']),a=resolve(i.candidate_id);shortText(i.original);shortText(i.correction);text(i.why);const original=i.original as string,positions:number[]=[];for(let at=a.quote.indexOf(original);at>=0;at=a.quote.indexOf(original,at+1))positions.push(at);const occurrence=i.occurrence??(positions.length===1?0:undefined);if(typeof occurrence!=='number'||!Number.isInteger(occurrence)||occurrence<0||occurrence>=positions.length)throw Error('issue_source');const at=positions[occurrence]!;return {quote:original,start:a.start+at,end:a.start+at+original.length,category:i.category,why:i.why,better:i.correction};});
  return validateV4Review({quality_policy:QUALITY_POLICY,criteria:rows,top_improvements:top,issues,uncertainty:'AI Task 2 estimate based on a limited sample. Examiner calibration and feedback semantics are not verified.'},essay);
 }
 // Validate the complete source list before selecting display anchors. Keep the action's source visible.
