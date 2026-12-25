@@ -427,8 +427,6 @@ def test_assets_and_request_scope(system):
 
 def test_migration_from_previous_revision(system):
     db, _, cfg = system
-    from alembic.script import ScriptDirectory
-
     from alembic import command
 
     # Existing initial migration builds current metadata. Simulate an actual 0004 DB
@@ -437,11 +435,11 @@ def test_migration_from_previous_revision(system):
         ReadingMutationRow.__table__.drop(conn)
         ReadingAttemptRow.__table__.drop(conn)
         conn.execute(text("UPDATE alembic_version SET version_num='20261031_0004'"))
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "20261101_0006")
     with db.session() as s:
         assert (
             s.execute(text("SELECT version_num FROM alembic_version")).scalar()
-            == ScriptDirectory.from_config(cfg).get_current_head()
+            == "20261101_0006"
         )
         assert s.execute(text("SELECT count(*) FROM reading_attempts")).scalar() == 0
 

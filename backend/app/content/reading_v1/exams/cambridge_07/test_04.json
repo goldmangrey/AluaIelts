@@ -1256,8 +1256,48 @@
           ],
           "options": [
             {
+              "label": "A",
+              "text": "to recognise fisheries that care for the environment."
+            },
+            {
               "label": "B",
-              "text": "Cc"
+              "text": "to be successful."
+            },
+            {
+              "label": "C",
+              "text": "to stop fish from spawning."
+            },
+            {
+              "label": "D",
+              "text": "to set up environmental protection laws."
+            },
+            {
+              "label": "E",
+              "text": "to stop people fishing for sport."
+            },
+            {
+              "label": "F",
+              "text": "to label their products using the MSC logo."
+            },
+            {
+              "label": "G",
+              "text": "to ensure that fish numbers are sufficient to permit fishing."
+            },
+            {
+              "label": "H",
+              "text": "to assist the subsistence communities in the region."
+            },
+            {
+              "label": "I",
+              "text": "to freeze a huge number of salmon eggs."
+            },
+            {
+              "label": "J",
+              "text": "to deny certification to the Alaska fisheries."
+            },
+            {
+              "label": "K",
+              "text": "to close down all fisheries."
             }
           ],
           "content_blocks": [
@@ -1276,7 +1316,17 @@
             "max_words": null,
             "allow_number": false,
             "allowed_values": [
-              "B"
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F",
+              "G",
+              "H",
+              "I",
+              "J",
+              "K"
             ],
             "reuse_allowed": false,
             "selection_count": null
@@ -1294,7 +1344,17 @@
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
-                  "B"
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G",
+                  "H",
+                  "I",
+                  "J",
+                  "K"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1325,7 +1385,17 @@
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
-                  "B"
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G",
+                  "H",
+                  "I",
+                  "J",
+                  "K"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1356,7 +1426,17 @@
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
-                  "B"
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G",
+                  "H",
+                  "I",
+                  "J",
+                  "K"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1387,7 +1467,17 @@
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
-                  "B"
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G",
+                  "H",
+                  "I",
+                  "J",
+                  "K"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1418,7 +1508,17 @@
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
-                  "B"
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G",
+                  "H",
+                  "I",
+                  "J",
+                  "K"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1442,14 +1542,24 @@
               "number": 26,
               "group_id": "cambridge-07-test-04-p-2-g-21-26",
               "type": "matching_sentence_endings",
-              "prompt": "In September 2000, the MSC allowed seven Alaska salmon companies\n\nto recognise fisheries that care for the environment.\nto be successful.\n\nto stop fish from spawning.\n\nto set up environmental protection laws.\n\nto stop people fishing for sport.\n\nto label their products using the MSC logo.\n\nto ensure that fish numbers are sufficient to permit\nfishing.\n\nto assist the subsistence communities in the region.\nto freeze a huge number of salmon eggs.\n\nto deny certification to the Alaska fisheries.\n\nto close down all fisheries.\n\nA\nB\nCc\nD\nE\nF\nG\nH\nI\n\nJ\n\nK",
+              "prompt": "In September 2000, the MSC allowed seven Alaska salmon companies\n",
               "answer_input_type": "single_select",
               "options": [],
               "constraints": {
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
-                  "B"
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G",
+                  "H",
+                  "I",
+                  "J",
+                  "K"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null

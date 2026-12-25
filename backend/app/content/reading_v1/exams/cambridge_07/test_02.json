@@ -372,7 +372,7 @@
               "B",
               "C"
             ],
-            "reuse_allowed": false,
+            "reuse_allowed": true,
             "selection_count": null
           },
           "questions": [
@@ -392,7 +392,7 @@
                   "B",
                   "C"
                 ],
-                "reuse_allowed": false,
+                "reuse_allowed": true,
                 "selection_count": null
               },
               "source_reference": {
@@ -425,7 +425,7 @@
                   "B",
                   "C"
                 ],
-                "reuse_allowed": false,
+                "reuse_allowed": true,
                 "selection_count": null
               },
               "source_reference": {
@@ -458,7 +458,7 @@
                   "B",
                   "C"
                 ],
-                "reuse_allowed": false,
+                "reuse_allowed": true,
                 "selection_count": null
               },
               "source_reference": {
@@ -491,7 +491,7 @@
                   "B",
                   "C"
                 ],
-                "reuse_allowed": false,
+                "reuse_allowed": true,
                 "selection_count": null
               },
               "source_reference": {
@@ -524,7 +524,7 @@
                   "B",
                   "C"
                 ],
-                "reuse_allowed": false,
+                "reuse_allowed": true,
                 "selection_count": null
               },
               "source_reference": {
@@ -557,7 +557,7 @@
                   "B",
                   "C"
                 ],
-                "reuse_allowed": false,
+                "reuse_allowed": true,
                 "selection_count": null
               },
               "source_reference": {
@@ -1772,44 +1772,48 @@
           ],
           "options": [
             {
+              "label": "i",
+              "text": "MIRTP as a future model"
+            },
+            {
               "label": "ii",
-              "text": "identifying the main transport problems"
+              "text": "Identifying the main transport problems"
             },
             {
               "label": "iii",
-              "text": "preference for motorised vehicles"
+              "text": "Preference for motorised vehicles"
             },
             {
               "label": "iv",
-              "text": "government authorities’ instructions vy initial improvements in mobility and transport modes"
+              "text": "Government authorities’ instructions"
+            },
+            {
+              "label": "v",
+              "text": "Initial improvements in mobility and transport modes"
             },
             {
               "label": "vi",
-              "text": "request for improved transport in makete"
+              "text": "Request for improved transport in Makete"
             },
             {
               "label": "vii",
-              "text": "transport improvements in the northern part of the district"
+              "text": "Transport improvements in the northern part of the district"
             },
             {
               "label": "viii",
-              "text": "improvements in the rail network"
+              "text": "Improvements in the rail network"
             },
             {
               "label": "ix",
-              "text": "effects of initial mirtp measures"
+              "text": "Effects of initial MIRTP measures"
             },
             {
               "label": "x",
-              "text": "co-operation of district officials"
+              "text": "Co-operation of district officials"
             },
             {
               "label": "xi",
-              "text": "role of wheelbarrows and donkeys"
-            },
-            {
-              "label": "ix",
-              "text": "section e section f"
+              "text": "Role of wheelbarrows and donkeys"
             }
           ],
           "content_blocks": [
@@ -1859,16 +1863,17 @@
             "max_words": null,
             "allow_number": false,
             "allowed_values": [
+              "i",
               "ii",
               "iii",
               "iv",
+              "v",
               "vi",
               "vii",
               "viii",
               "ix",
               "x",
-              "xi",
-              "ix"
+              "xi"
             ],
             "reuse_allowed": false,
             "selection_count": null
@@ -1886,16 +1891,17 @@
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
+                  "i",
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
                   "ix",
                   "x",
-                  "xi",
-                  "ix"
+                  "xi"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1927,16 +1933,17 @@
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
+                  "i",
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
                   "ix",
                   "x",
-                  "xi",
-                  "ix"
+                  "xi"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1968,16 +1975,17 @@
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
+                  "i",
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
                   "ix",
                   "x",
-                  "xi",
-                  "ix"
+                  "xi"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -2009,16 +2017,17 @@
                 "max_words": null,
                 "allow_number": false,
                 "allowed_values": [
+                  "i",
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
                   "ix",
                   "x",
-                  "xi",
-                  "ix"
+                  "xi"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null

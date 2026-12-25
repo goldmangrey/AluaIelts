@@ -503,7 +503,7 @@ def test_all_72_exam_numbers_keys_and_declared_grading_issues():
                 sample[f"{eid}-q{n:02}"] = sorted(forms(unit))[0]
         for rule in catalog.keys[eid]["within_position_rules"]:
             sample[rule["question_id"]] = " ".join(
-                component["explicit_slash_forms"][0] for component in rule["components"]
+                sorted(forms(component["explicit_slash_forms"][0]))[0] for component in rule["components"]
             )
         scored = result_for(snapshot, sample)
         assert scored["correct_count"] == scored["graded_count"], (eid, scored)
@@ -521,17 +521,13 @@ def test_all_72_exam_numbers_keys_and_declared_grading_issues():
                 result_for({**snapshot, "mode": mode}, sample)["estimated_band"]
                 == scored["estimated_band"]
             )
-    assert set(issues) == {
-        "cambridge-06-test-01-q07",
-        "cambridge-06-test-01-q19",
-        "cambridge-11-test-01-q02",
-    }
+    assert not issues
 
 
 def test_numeric_grouping_is_not_an_ambiguous_answer_list():
-    assert forms("1,500 / 1500") == {"1,500", "1500"}
-    assert forms("3,000-4,000 / 3000-4000") == {"3,000-4,000", "3000-4000"}
-    assert forms("approximately 2,000 / about 2,000") == {"approximately 2,000", "about 2,000"}
+    assert forms("1,500 / 1500") == {"1500"}
+    assert forms("3,000-4,000 / 3000-4000") == {"3000-4000"}
+    assert forms("approximately 2,000 / about 2,000") == {"approximately 2000", "about 2000"}
     with pytest.raises(ValueError):
         forms("Monday, Thursday")
     with pytest.raises(ValueError):

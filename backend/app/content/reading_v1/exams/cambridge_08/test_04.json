@@ -71,7 +71,11 @@
             },
             {
               "label": "iv",
-              "text": "research findings concerning achievements in maths v__ the typical format of a maths lesson"
+              "text": "research findings concerning achievements in maths"
+            },
+            {
+              "label": "v",
+              "text": "the typical format of a maths lesson"
             },
             {
               "label": "vi",
@@ -110,6 +114,7 @@
               "ii",
               "iii",
               "iv",
+              "v",
               "vi",
               "vii",
               "viii",
@@ -135,6 +140,7 @@
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
@@ -174,6 +180,7 @@
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
@@ -213,6 +220,7 @@
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
@@ -252,6 +260,7 @@
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
@@ -291,6 +300,7 @@
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
@@ -1480,7 +1490,11 @@
           "options": [
             {
               "label": "A",
-              "text": "forage grass. Brice fields."
+              "text": "forage grass."
+            },
+            {
+              "label": "B",
+              "text": "rice fields."
             },
             {
               "label": "C",
@@ -1504,7 +1518,11 @@
             },
             {
               "label": "H",
-              "text": "grass-scale insects. | larval parasites."
+              "text": "grass-scale insects."
+            },
+            {
+              "label": "I",
+              "text": "larval parasites."
             }
           ],
           "content_blocks": [
@@ -1524,12 +1542,14 @@
             "allow_number": false,
             "allowed_values": [
               "A",
+              "B",
               "C",
               "D",
               "E",
               "F",
               "G",
-              "H"
+              "H",
+              "I"
             ],
             "reuse_allowed": false,
             "selection_count": null
@@ -1548,12 +1568,14 @@
                 "allow_number": false,
                 "allowed_values": [
                   "A",
+                  "B",
                   "C",
                   "D",
                   "E",
                   "F",
                   "G",
-                  "H"
+                  "H",
+                  "I"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1585,12 +1607,14 @@
                 "allow_number": false,
                 "allowed_values": [
                   "A",
+                  "B",
                   "C",
                   "D",
                   "E",
                   "F",
                   "G",
-                  "H"
+                  "H",
+                  "I"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1622,12 +1646,14 @@
                 "allow_number": false,
                 "allowed_values": [
                   "A",
+                  "B",
                   "C",
                   "D",
                   "E",
                   "F",
                   "G",
-                  "H"
+                  "H",
+                  "I"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1659,12 +1685,14 @@
                 "allow_number": false,
                 "allowed_values": [
                   "A",
+                  "B",
                   "C",
                   "D",
                   "E",
                   "F",
                   "G",
-                  "H"
+                  "H",
+                  "I"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -1688,7 +1716,7 @@
               "number": 26,
               "group_id": "cambridge-08-test-04-p-2-g-22-26",
               "type": "matching_sentence_endings",
-              "prompt": "Salvinia molesta plaques\nA forage grass.\nBrice fields.\nC coconut trees.\nD fruit trees.\nE water hyacinth.\nF  parthenium weed.\nG Brazilian beetles.\nH_ grass-scale insects.\n| larval parasites.",
+              "prompt": "Salvinia molesta plaques",
               "answer_input_type": "single_select",
               "options": [],
               "constraints": {
@@ -1696,12 +1724,14 @@
                 "allow_number": false,
                 "allowed_values": [
                   "A",
+                  "B",
                   "C",
                   "D",
                   "E",
                   "F",
                   "G",
-                  "H"
+                  "H",
+                  "I"
                 ],
                 "reuse_allowed": false,
                 "selection_count": null
@@ -2148,7 +2178,7 @@
               "C",
               "D"
             ],
-            "reuse_allowed": false,
+            "reuse_allowed": true,
             "selection_count": null
           },
           "questions": [
@@ -2169,7 +2199,7 @@
                   "C",
                   "D"
                 ],
-                "reuse_allowed": false,
+                "reuse_allowed": true,
                 "selection_count": null
               },
               "source_reference": {
@@ -2203,7 +2233,7 @@
                   "C",
                   "D"
                 ],
-                "reuse_allowed": false,
+                "reuse_allowed": true,
                 "selection_count": null
               },
               "source_reference": {
@@ -2237,7 +2267,7 @@
                   "C",
                   "D"
                 ],
-                "reuse_allowed": false,
+                "reuse_allowed": true,
                 "selection_count": null
               },
               "source_reference": {
@@ -2271,7 +2301,7 @@
                   "C",
                   "D"
                 ],
-                "reuse_allowed": false,
+                "reuse_allowed": true,
                 "selection_count": null
               },
               "source_reference": {
@@ -2305,7 +2335,7 @@
                   "C",
                   "D"
                 ],
-                "reuse_allowed": false,
+                "reuse_allowed": true,
                 "selection_count": null
               },
               "source_reference": {
@@ -2339,7 +2369,7 @@
                   "C",
                   "D"
                 ],
-                "reuse_allowed": false,
+                "reuse_allowed": true,
                 "selection_count": null
               },
               "source_reference": {

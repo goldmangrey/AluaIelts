@@ -1294,6 +1294,9 @@ def run(input_root, output, pdf_root):
                         "source_reference": {"file": str(answer.relative_to(input_root))},
                     }
                 )
+            from quality_repairs import apply_quality_repairs
+
+            apply_quality_repairs(exam, key)
             questions = [q for p in exam["parts"] for g in p["groups"] for q in g["questions"]]
             v = {
                 "parsed_questions": len(questions),
@@ -1408,6 +1411,8 @@ def run(input_root, output, pdf_root):
             "schema_version": SCHEMA_VERSION,
             "stage": 1,
             "audio_in_scope": False,
+            "quality_rules_sha256": sha((HERE.parents[1] / "app/modules/listening/key_rules.py").read_bytes()),
+            "quality_revision": sha(b"".join(p.read_bytes() for p in sorted((output / "keys").glob("*.json")))),
             "source_policy": [
                 "visual_original_pdf",
                 "official_key_image",

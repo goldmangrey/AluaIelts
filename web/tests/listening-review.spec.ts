@@ -123,9 +123,9 @@ for(const mode of ['preliminary','ungraded'])test(`${mode}: honest statuses and 
  if(mode==='preliminary'){
   await expect(page.locator('#question-1')).toHaveAttribute('data-review-status','correct');
   await expect(page.locator('#question-2')).toHaveAttribute('data-review-status','incorrect');
-  await go(page,7);await expect(page.locator('#question-7')).toHaveAttribute('data-review-status','ungraded');await expect(page.locator('#question-7')).toContainText('No reliable correction available');
-  // The backend may retain ambiguous official notation; it is never a correction.
-  await expect(page.locator('#question-7')).not.toContainText(result.questions.find(q=>q.question_number===7)!.correct_answer!);
+  await go(page,7);await expect(page.locator('#question-7')).toHaveAttribute('data-review-status','incorrect');await expect(page.locator('#question-7')).toContainText('Correct answer');
+  // LS-002: both explicit required components now have a reliable correction.
+  expect(result.grading_issues).toEqual({});
   await page.getByRole('button',{name:/^Incorrect/}).click();await expect(page.getByRole('region',{name:'Listening questions',exact:true}).locator('[data-review-status=ungraded]')).toHaveCount(0);
  }else{
   await expect(page.locator('#question-1')).toHaveAttribute('data-review-status','ungraded');
@@ -155,7 +155,7 @@ test('Shared V3 workspace still edits and navigates without marking',async({page
  await page.getByLabel('Question 1',{exact:true}).fill('Canadian');await expect(page.getByRole('button',{name:/^(Unmark|Mark) question/})).toHaveCount(0);
  await page.getByRole('button',{name:'Question navigator',exact:true}).click();const grid=page.getByRole('navigation',{name:'Questions',exact:true});
  await expect(grid.getByRole('button',{name:'Go to question 1',exact:true})).toHaveAttribute('data-answered','true');await expect(grid.locator('[data-marked]')).toHaveCount(0);
- await grid.getByRole('button',{name:'Go to question 40',exact:true}).click();await expect(page.locator('#question-40')).toBeInViewport();await expect(page.getByRole('button',{name:'Finish practice',exact:true})).toBeVisible();
+ await grid.getByRole('button',{name:'Go to question 40',exact:true}).click();await expect(page.locator('#question-40')).toBeInViewport();await expect(page.getByRole('button',{name:'Finish',exact:true})).toBeVisible();
  await expect.poll(()=>saves).toBeGreaterThan(0);
  expect(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
@@ -181,16 +181,16 @@ test('Catalog hides all metadata labels and preserves genuine launch failures',a
  const modes=['verified','preliminary','ungraded','blocked'] as const;
  for(let i=0;i<4;i++){entries[i]!.content_mode=modes[i]!;entries[i]!.can_start=i!==3;entries[i]!.block_reason=i===3?'Some original question positions are incomplete.':null;}
  await page.route('**/api/alua/listening/exams',route=>route.fulfill({status:200,json:{items:entries}}));
- await page.route('**/api/alua/listening/exams/*',route=>route.fulfill({status:200,json:{exam:fixtures.verified!.exam,metadata:entries[3]}}));
+ await page.route('**/api/alua/listening/exams/*',route=>route.fulfill({status:200,json:{exam:{...fixtures.verified!.exam,exam_id:entries[3]!.exam_id},metadata:entries[3]}}));
  await page.goto('/listening');await expect(page.locator('main a[href*="cambridge-"]')).toHaveCount(72);
  for(let i=0;i<4;i++){
-  const entry=entries[i]!,card=page.locator(`main a[href="/listening/${entry.book}/${entry.exam_id}"]`);
+  const entry=entries[i]!,card=page.locator(`main a[href="?test=${entry.exam_id}"]`);
   await expect(card.locator('[data-mode]')).toHaveCount(0);
   await expect(card).not.toContainText(/Verified|Preliminary|Ungraded|Unavailable/);
  }
- const blocked=entries[3]!;await page.locator(`main a[href="/listening/${blocked.book}/${blocked.exam_id}"]`).click();
- await expect(page.getByRole('button',{name:'Start Listening',exact:true})).toBeDisabled();
- await expect(page.getByRole('status')).toContainText('Some original question positions are incomplete.');
+ const blocked=entries[3]!;await page.locator(`main a[href="?test=${blocked.exam_id}"]`).click();
+ await expect(page.getByRole('button',{name:/^Start Listening/})).toBeDisabled();
+ await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Some original question positions are incomplete.');
 });
 
 
@@ -203,7 +203,7 @@ test('Practice scoring and review use verdicts regardless of editorial metadata'
  await go(page,3);await expect(page.locator('#question-3')).toHaveAttribute('data-review-status','unanswered');await expect(page.locator('#question-3')).toContainText('Correct answer');
  await expect(page.locator('main')).not.toContainText(/Verified|Preliminary|Ungraded|preliminary key/);
  await page.getByRole('link',{name:'← Results',exact:true}).click();
- await expect(page.getByText('Estimated IELTS band',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('Estimated IELTS band score',{exact:true})).toBeVisible();
  await expect(page.getByText(`${result.correct_count} correct · ${result.questions.filter(q=>q.correct===false&&q.user_answer.trim()).length} incorrect · ${result.questions.filter(q=>!q.user_answer.trim()).length} unanswered`,{exact:true})).toBeVisible();
  await expect(page.locator('main')).not.toContainText(/Verified|Preliminary|Ungraded|preliminary key/);
  expect(mutations).toEqual([]);

@@ -934,7 +934,11 @@
             },
             {
               "label": "iv",
-              "text": "asingle certainty among other less definite facts v_ an overview of the external buildings and areas"
+              "text": "asingle certainty among other less definite facts"
+            },
+            {
+              "label": "v",
+              "text": "an overview of the external buildings and areas"
             },
             {
               "label": "vi",
@@ -973,6 +977,7 @@
               "ii",
               "iii",
               "iv",
+              "v",
               "vi",
               "vii",
               "viii",
@@ -998,6 +1003,7 @@
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
@@ -1036,6 +1042,7 @@
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
@@ -1074,6 +1081,7 @@
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
@@ -1112,6 +1120,7 @@
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
@@ -1150,6 +1159,7 @@
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
@@ -1188,6 +1198,7 @@
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
@@ -1226,6 +1237,7 @@
                   "ii",
                   "iii",
                   "iv",
+                  "v",
                   "vi",
                   "vii",
                   "viii",
@@ -1275,12 +1287,7 @@
             23,
             24
           ],
-          "options": [
-            {
-              "label": "A",
-              "text": "wall ran around the outside of the complex and a number of false entrances were built into this. In addition, a long 23 __________ encircled the wall. As a result, any visitors who had not been invited were cleverly prevented from entering the pyramid grounds unless they knew the 24 __________ of the real entrance."
-            }
-          ],
+          "options": [],
           "content_blocks": [
             {
               "type": "rich_text",
@@ -1328,9 +1335,7 @@
           "constraints": {
             "max_words": 1,
             "allow_number": true,
-            "allowed_values": [
-              "A"
-            ],
+            "allowed_values": [],
             "reuse_allowed": false,
             "selection_count": null
           },
@@ -1341,14 +1346,12 @@
               "group_id": "cambridge-16-test-01-p-2-g-21-24",
               "type": "note_completion",
               "prompt": "Questions 21–24\nComplete the notes below.\nChoose ONE WORD ONLY from the passage for each answer.\n\nThe Step Pyramid of Djoser\nThe complex that includes the Step Pyramid and its surroundings is considered to be as big as an Egyptian 21 __________ of the past. The area outside the pyramid included accommodation that was occupied by 22 __________, along with many other buildings and features.\n\nA wall ran around the outside of the complex and a number of false entrances were built into this. In addition, a long 23 __________ encircled the wall. As a result, any visitors who had not been invited were cleverly prevented from entering the pyramid grounds unless they knew the 24 __________ of the real entrance.",
-              "answer_input_type": "single_select",
+              "answer_input_type": "text",
               "options": [],
               "constraints": {
                 "max_words": 1,
                 "allow_number": true,
-                "allowed_values": [
-                  "A"
-                ],
+                "allowed_values": [],
                 "reuse_allowed": false,
                 "selection_count": null
               },
@@ -1372,14 +1375,12 @@
               "group_id": "cambridge-16-test-01-p-2-g-21-24",
               "type": "note_completion",
               "prompt": "Questions 21–24\nComplete the notes below.\nChoose ONE WORD ONLY from the passage for each answer.\n\nThe Step Pyramid of Djoser\nThe complex that includes the Step Pyramid and its surroundings is considered to be as big as an Egyptian 21 __________ of the past. The area outside the pyramid included accommodation that was occupied by 22 __________, along with many other buildings and features.\n\nA wall ran around the outside of the complex and a number of false entrances were built into this. In addition, a long 23 __________ encircled the wall. As a result, any visitors who had not been invited were cleverly prevented from entering the pyramid grounds unless they knew the 24 __________ of the real entrance.",
-              "answer_input_type": "single_select",
+              "answer_input_type": "text",
               "options": [],
               "constraints": {
                 "max_words": 1,
                 "allow_number": true,
-                "allowed_values": [
-                  "A"
-                ],
+                "allowed_values": [],
                 "reuse_allowed": false,
                 "selection_count": null
               },
@@ -1403,14 +1404,12 @@
               "group_id": "cambridge-16-test-01-p-2-g-21-24",
               "type": "note_completion",
               "prompt": "Questions 21–24\nComplete the notes below.\nChoose ONE WORD ONLY from the passage for each answer.\n\nThe Step Pyramid of Djoser\nThe complex that includes the Step Pyramid and its surroundings is considered to be as big as an Egyptian 21 __________ of the past. The area outside the pyramid included accommodation that was occupied by 22 __________, along with many other buildings and features.\n\nA wall ran around the outside of the complex and a number of false entrances were built into this. In addition, a long 23 __________ encircled the wall. As a result, any visitors who had not been invited were cleverly prevented from entering the pyramid grounds unless they knew the 24 __________ of the real entrance.",
-              "answer_input_type": "single_select",
+              "answer_input_type": "text",
               "options": [],
               "constraints": {
                 "max_words": 1,
                 "allow_number": true,
-                "allowed_values": [
-                  "A"
-                ],
+                "allowed_values": [],
                 "reuse_allowed": false,
                 "selection_count": null
               },
@@ -1434,14 +1433,12 @@
               "group_id": "cambridge-16-test-01-p-2-g-21-24",
               "type": "note_completion",
               "prompt": "Questions 21–24\nComplete the notes below.\nChoose ONE WORD ONLY from the passage for each answer.\n\nThe Step Pyramid of Djoser\nThe complex that includes the Step Pyramid and its surroundings is considered to be as big as an Egyptian 21 __________ of the past. The area outside the pyramid included accommodation that was occupied by 22 __________, along with many other buildings and features.\n\nA wall ran around the outside of the complex and a number of false entrances were built into this. In addition, a long 23 __________ encircled the wall. As a result, any visitors who had not been invited were cleverly prevented from entering the pyramid grounds unless they knew the 24 __________ of the real entrance.",
-              "answer_input_type": "single_select",
+              "answer_input_type": "text",
               "options": [],
               "constraints": {
                 "max_words": 1,
                 "allow_number": true,
-                "allowed_values": [
-                  "A"
-                ],
+                "allowed_values": [],
                 "reuse_allowed": false,
                 "selection_count": null
               },

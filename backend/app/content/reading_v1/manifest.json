@@ -1,19 +1,21 @@
 {
   "dataset_version": "1.0.0",
-  "content_revision": "4bcec0b8206d925418a62eb9e5a8fd35d2e473d677a073adba3c7e62833cfd33",
+  "content_revision": "355f87176ded3b87ebc51ad8206afc8b2306fa326b404ae43119e58f0b0f845c",
   "generator_sha256": {
     "apply_confirmed_hotfix.py": "1d3977df3bc0feb4703156e9783aac3ff44b9dd1ff77d5882157512b94778c39",
     "confirmed_hotfixes.json": "e1590bddce3ffa3f21d713d8d66a86028881982d847d601a51eceed265f46e6a",
     "confirmed_hotfixes.py": "76f088886f9dc7c334700ede6c8d5d18deec9f99a34da5731bffaa558b079e2b",
-    "content_repairs.json": "404d2a377bf531ba38efa28755e3c5d1dad86607e643f7ef5020d775bc8ae54b",
-    "engine.py": "7703ff9c11f09f7d0446fcb94dc71a5f6d8bccd7cd1cd98665e8e478dfe9ce65",
-    "enrich.py": "7a77252e1547ff0cd0495db233e943b5311c0160215020e6ca148abad02483c6",
+    "content_repairs.json": "ee75fbe26c0e97c15bf525f9ec6dc8c077794d6034da81de3e2ff780087da0c8",
+    "engine.py": "514a0847c78c1afb0a9d2ad929c806c4300f0a311026d304902fd3ef3405cee4",
+    "enrich.py": "54a90ee04660d032ffb968e7c1c333d608c0fb176d6e3195f937f5bc57683b01",
     "generate.py": "62b65223e8c403f5e4a34a4b9e0972732f8cde351106bf65f894c27e60a2ad25",
-    "grading.py": "52418a240fb5debb1ffc3b4512a48a3b7e8763985bf3b947391764e9cf2d7d29",
+    "grading.py": "0953e4bc6f318496a88e1765ab4a91dc1bf36dceb5cc06dea3eba68b7a971f46",
     "labels.py": "ccda2b56d98bd7cb28bda8669bf812a63590997fcdec3305f5bfaf7214bc8bdf",
     "paragraph_labels.json": "828a29d53479e3d25cedd1583225486897a7b07bef08aff168a634c1f217056b",
     "pdf_support.py": "1bd9fe2ea3fc552e1b383a4b39b73370fed6f73f3155f5dc6893f7fffdfee44b",
-    "repairs.py": "fe20a1993fa22b555d7f38e0fb4c96404ab600163bd628d67ae659cc5c7f9bd6",
+    "quality_repairs.json": "7d7dc32d5bf989ac97fe6bccb946aaae14ba6320341e577bbebfd0d167c18248",
+    "quality_repairs.py": "a402503f17dc87b44e8f2f56e96385c64822473dec81e55a04dc6cf9556bc507",
+    "repairs.py": "547f89feefff2769ab50bd271ceb758cb385077a798d3f86a2eac3e9b44f32c6",
     "requirements.txt": "b450e1537ac3d01ab1f12159f0097b33825dd3db493a61a3c5ad116731495c62",
     "source_edits.json": "c91fb8af2856b8165c47bc8a5986f4bfa1a39a18eed98c016b14f6ed3539395e",
     "source_reviews.json": "c74ad5d3fc9f14d3784ea66423d21f2f7a5a0b60114be4211014dea955425859",
@@ -138,7 +140,7 @@
         "assets/cambridge_04/cambridge-04-test-03-p-1-g-05-08-pdf-080-continuation.png",
         "assets/cambridge_04/cambridge-04-test-03-p-3-g-32-36-pdf-092-0.png"
       ],
-      "sha256": "4187e36c1288694fb449ac7ce2d83f15bb9e2bcc11e9859c25d0cdcff23bef65",
+      "sha256": "81b28a28613e9c9a247d17fd8d99b0e901bc2d6214ddee62146b49451d2c6954",
       "answer_key_sha256": "f5e6886c623791182b22ab78e561b56f592050ad2a6e509bcced28138a0509fa"
     },
     {
@@ -154,7 +156,7 @@
       "question_count": 40,
       "answer_count": 40,
       "assets": [],
-      "sha256": "ce83d9bcb487c089b1ba44b85da0341a5bdbfcd51d5758f1353eab987bb9dcda",
+      "sha256": "a38abfc54e9d61b6c5de05973fc1878238abd5dc4df9fb24511b659305e1fe87",
       "answer_key_sha256": "146372a2179eb64ad3165882fa871866da821043462b4f900897fe67fac8ca55"
     },
     {
@@ -206,7 +208,7 @@
       "question_count": 40,
       "answer_count": 40,
       "assets": [],
-      "sha256": "3c1a66681694d0df3eea17610bbf65fbcce6b942f34b4ac791f74177e7fd1288",
+      "sha256": "26a1e8e43c02fcfd70c48b1f57e9e09c78b1e6a9969927b52a2cbdb941fec133",
       "answer_key_sha256": "6e2517d7a3c80bbb774e5592973aadb4339f81520dbb6bd0d8ce511f9c95fafc"
     },
     {
@@ -243,7 +245,7 @@
         "assets/cambridge_06/cambridge-06-test-01-p-2-g-14-17-pdf-025-0.png",
         "assets/cambridge_06/cambridge-06-test-01-p-2-g-18-22-pdf-025-1.png"
       ],
-      "sha256": "d9412f43d6bf62624e79adbb77db1e1c51eaf567abf43d8c8746e256c864a573",
+      "sha256": "defaed64fe7086896c5f8dda04ae14227e9c0b5dac3888f0bf19c8f85dad31b0",
       "answer_key_sha256": "8f9f81b26e2602df2709c1d5d2bc7c3f94cd3fe160802c647c1ae7521e828b81"
     },
     {
@@ -264,7 +266,7 @@
         "assets/cambridge_06/cambridge-06-test-02-p-2-g-23-26-pdf-048-0.png",
         "assets/cambridge_06/cambridge-06-test-02-p-3-g-27-31-pdf-051-0.png"
       ],
-      "sha256": "53d540b86bc1ee3db61cf87fbbb1c868d83818367a316c001336eb8f0d1cda75",
+      "sha256": "6a57053841497d50edf6710f5672473a05615e331cb4825f5764c77a1b0bf005",
       "answer_key_sha256": "b14da3d5aa32a8d3dc2521d8d83437b4f77a70cb04cbbdce5a8ce1c65d6341cb"
     },
     {
@@ -284,7 +286,7 @@
         "assets/cambridge_06/cambridge-06-test-03-p-1-g-06-09-pdf-066-1.png",
         "assets/cambridge_06/cambridge-06-test-03-p-3-g-38-40-pdf-075-0.png"
       ],
-      "sha256": "a9a5d8ea9ae06535f1752db7d8908dfacdf09b7b7e5428d99d28486b8ec252d9",
+      "sha256": "5530439e73707c50f2fd3107dd3b003e9852cdbe2f8a5933a34c7a6cb5a35791",
       "answer_key_sha256": "d79c55337fd616b197cffbe6733c2623ee08dd7253265e328008962ba4652e30"
     },
     {
@@ -340,7 +342,7 @@
       "assets": [
         "assets/cambridge_07/cambridge-07-test-02-p-3-g-27-30-pdf-052-0.png"
       ],
-      "sha256": "98d63970f2ba3ec085f927ea9573b7aa0f476ec0057be40c30d0a8c1a2e0311a",
+      "sha256": "f3ef1e36ef1383b6e822fd073cea4cc7989dcaa28e53ce22bc7eb9f7d709d089",
       "answer_key_sha256": "bdcc2bde38ce73698dc5cc7853c77ff98b2d8ba40c3a5d40fa334309e7f7a116"
     },
     {
@@ -361,7 +363,7 @@
         "assets/cambridge_07/cambridge-07-test-03-p-2-g-26-26-pdf-077-1.png",
         "assets/cambridge_07/cambridge-07-test-03-p-3-g-34-39-pdf-081-0.png"
       ],
-      "sha256": "79e06d56c5a598a4c7743cf3618528aad0ea7937eb3ec37f600ae54a794deb13",
+      "sha256": "f78d4db0c0c0eaa26a43cf5f3082b81c7717a2c3d76cf4bdc6734978f1dd04e4",
       "answer_key_sha256": "3fcfc1ad3ec87e184097c93ec7d1d604975566edda9a8a5c28f5a2b240105d73"
     },
     {
@@ -380,7 +382,7 @@
         "assets/cambridge_07/cambridge-07-test-04-p-2-g-14-20-pdf-098-0.png",
         "assets/cambridge_07/cambridge-07-test-04-p-3-g-27-29-pdf-102-0.png"
       ],
-      "sha256": "4eed62412a280860f214d0e6a5b4dc9410e59de4b054df67d6484a43b3673947",
+      "sha256": "b735b40239db3be6ad3d7168e1adc0d84ce3114c9e356b58d462b6c6b0af68cd",
       "answer_key_sha256": "85d6be2ec6db0da3eede55777f3b4fc41050cb2c2c44444d6957b01024547a3e"
     },
     {
@@ -399,7 +401,7 @@
         "assets/cambridge_08/cambridge-08-test-01-p-1-g-09-13-pdf-020-diagram.png",
         "assets/cambridge_08/cambridge-08-test-01-p-3-g-31-40-pdf-028-0.png"
       ],
-      "sha256": "a3a0fed67e3563dd0a5e875110890f94ac5ac6d5abd3ce37f20cde9e499bdf12",
+      "sha256": "41e78c17844aaadb7fdd930bb7aa68c18dc2fe5b2b15e8416be54664b3dec73d",
       "answer_key_sha256": "71633c484f1d2abbd22cfddbc947ec75839528d70a0cd9ba63b4f5cecb25a5b5"
     },
     {
@@ -417,7 +419,7 @@
       "assets": [
         "assets/cambridge_08/cambridge-08-test-02-p-1-g-01-08-pdf-042-0.png"
       ],
-      "sha256": "62544d46690f6037c5614a1de43abf251d2f5f08f7d72987172e596ca5f3b494",
+      "sha256": "5d90d66ed3c9d7a1ebf7297e02f9cf7e6c6d3c5a1efe9a40ab049c08040e64ba",
       "answer_key_sha256": "3d8491e532ea22711758baaf91940988dbc079b942c12b1492616defd98954a2"
     },
     {
@@ -433,7 +435,7 @@
       "question_count": 40,
       "answer_count": 40,
       "assets": [],
-      "sha256": "592844cda2611e62db1d5b2e1fd6ef1aae4e40675c00354dbe8962b3193d548c",
+      "sha256": "6c4c28a8853ab826dcf33e869e3943aaa21c3f3fd9da8db904c9507ecac1be25",
       "answer_key_sha256": "afa4303dfaad6e86dae7871f96bf93f0fb03f3a5753b0a8f38229d0d0b8abb8a"
     },
     {
@@ -451,7 +453,7 @@
       "assets": [
         "assets/cambridge_08/cambridge-08-test-04-p-3-g-37-40-pdf-099-0.png"
       ],
-      "sha256": "f44db430c4431e74ebb0cb55f8a0232664f40d3cd6c49f6e01f1504272b2b7f1",
+      "sha256": "3d5ea025fdcc78154c6623733d0a8d042fb221dd71b572cc665155a74a6250cc",
       "answer_key_sha256": "a5936437ac3fd20948b376c9a87c018e29dc558393da2a31366d6ebf38c2ba3a"
     },
     {
@@ -470,7 +472,7 @@
         "assets/cambridge_09/cambridge-09-test-01-p-3-g-34-39-pdf-022-0.png"
       ],
       "sha256": "5fc2970b7569afbadbfbfe465a2f4bf3c634def009457d7a27cb861539825ddc",
-      "answer_key_sha256": "2c053fa0f531029f754ab9b4e6895f7db8b955d994ca13ac9438cedcd3ec9243"
+      "answer_key_sha256": "6f6891f41e9f2741cbb87711989b79d00d79fc2844eb568b709a0f40230cf066"
     },
     {
       "id": "cambridge-09-test-02",
@@ -486,7 +488,7 @@
       "answer_count": 40,
       "assets": [],
       "sha256": "f8a9fe8bab569310632704775e03a984dc942674965e7d29aa49c910c2fcbb3f",
-      "answer_key_sha256": "c0489f2ea82706c19563f0eca33fe1086620ff238f996dc5ae7950737d2584d2"
+      "answer_key_sha256": "69f96a8fc2d29436c11a2b9aaaad0cae3e18fdcdee278aaa9dc516ba6f9c77f8"
     },
     {
       "id": "cambridge-09-test-03",
@@ -504,7 +506,7 @@
         "assets/cambridge_09/cambridge-09-test-03-p-2-g-23-26-pdf-073-0.png"
       ],
       "sha256": "b8320d393c929286adaf1f26c365d2a82b73f351b14c1c3ea80a03e93b2d0029",
-      "answer_key_sha256": "cf04ebd6aa6e87805d1e1c5403e156b9c1a66b8e932059154de8a42b38c5f802"
+      "answer_key_sha256": "ca752df23e934d17b30e3bfaec425b69930bf73092511b9f6eee01d625eb1fb8"
     },
     {
       "id": "cambridge-09-test-04",
@@ -660,7 +662,7 @@
       "answer_count": 40,
       "assets": [],
       "sha256": "9d87a787b4ae39fc39ff5e80d7a7712df45613d29649c6045ac9c3757fddda43",
-      "answer_key_sha256": "210d5ef50a72ba23dffdace7dc307e65adc716cf3f9463a3fbaed4d4e585fdf2"
+      "answer_key_sha256": "50aeb1af0673a8440010dfaebe5a4f332b04f147c39bb8faad1b884ae16c027a"
     },
     {
       "id": "cambridge-12-test-05",
@@ -709,7 +711,7 @@
       "question_count": 40,
       "answer_count": 40,
       "assets": [],
-      "sha256": "8e5b5a52351171d42f0e9b619c73ebf254fea98cdc0dc9cfe8501b809706395e",
+      "sha256": "27ba2ab96e9ceb3dd02dacff819dfd225e02f9fa42251ceefaa0254c78b46fd2",
       "answer_key_sha256": "397d6eed84b26ea2b1a9aea06ff2b1aa4e950bfb370138ad02a49e29c183ccdf"
     },
     {
@@ -743,7 +745,7 @@
       "assets": [
         "assets/cambridge_13/cambridge-13-test-01-p-1-g-01-07-pdf-019-0.png"
       ],
-      "sha256": "9c47a9a7e533c66d9117fcdd719af71c24280d6241a4b899c37fc5930728f86f",
+      "sha256": "8d36ee047a1ef569778ec78896bced89fdf6e3a148dcff56af854510fb94b0ee",
       "answer_key_sha256": "397336c3688329c974adde69753d16bc3f9aa242de183c0640266418dbdd7811"
     },
     {
@@ -947,7 +949,7 @@
       "assets": [
         "assets/cambridge_16/cambridge-16-test-01-p-1-g-08-13-pdf-021-0.png"
       ],
-      "sha256": "333e8219fe4976b0f4733af781a6ffc24ac70f9d1a36a1e248ce3a18603b7d5a",
+      "sha256": "01bb932a22622b6474fda01b493e5af300d712a11442fff1e2267957dfb1307f",
       "answer_key_sha256": "222a29edca100b633836ce938c4759d774f6d2965f40cbeb3ed3ac1a3d4f0e65"
     },
     {
@@ -997,7 +999,7 @@
       "assets": [
         "assets/cambridge_16/cambridge-16-test-04-p-1-g-01-06-pdf-086-0.png"
       ],
-      "sha256": "7386155cfa13663de01020e7954967d20f696a31a794a56db010e5d35d413d76",
+      "sha256": "315cf166879565c0d33a6cfd13b6f4da5c62d1a5feb75e923ca22a66bf4f97be",
       "answer_key_sha256": "994e320043e190c2961076801970ab9dff18fc13cbda4a54229bab86841ec98b"
     },
     {
@@ -1097,7 +1099,7 @@
       "question_count": 40,
       "answer_count": 40,
       "assets": [],
-      "sha256": "393b358cdbd7b2840a3aa4094a37a75cfaea11f2808896b56fd989087f0535bf",
+      "sha256": "9f06af0b939d803a1353a55e95e6d2ce7aae2391cfbcccdaecea1b0db67ff888",
       "answer_key_sha256": "e4e72af287949cd73db6614d8d21ee95febb2a08cce59c067e47cc5f52747285"
     },
     {
@@ -1145,7 +1147,7 @@
       "question_count": 40,
       "answer_count": 40,
       "assets": [],
-      "sha256": "c40f8fd05638fc17aa3deef5cb910ff8ba7baebc8b25937eca5d8612d1504559",
+      "sha256": "61a4831efce9a22af2cf0fb548b23f557b1ddc5fdddd5c979deb43ac29d4d80e",
       "answer_key_sha256": "9ebc6151cd6d4fd9731ddf0c37304df848e5a32f0d60be6df1fc2428c8a6bbd6"
     },
     {
@@ -1211,7 +1213,7 @@
       "assets": [
         "assets/cambridge_20/cambridge-20-test-01-p-2-g-14-18-pdf-019-0.png"
       ],
-      "sha256": "e50e2983b432d3d5040e59e0c2b0af42acd7abfd2edf3c3b19a1ff6f0bf6744f",
+      "sha256": "d4ccad3c8e5634773ddb5e7751c71d184f4e8556669121dcb46b9504691ccdbb",
       "answer_key_sha256": "d4de9999a614c94e1add31cd10ae48fa26cd79c20654a74dc5e3d93ada74d3aa"
     },
     {

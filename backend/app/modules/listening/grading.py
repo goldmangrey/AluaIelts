@@ -1,9 +1,11 @@
 """Conservative official-notation interpreter. Unknown syntax is ungradable, not wrong."""
 
+import copy
 import re
 import unicodedata
 
 from app.modules.listening.catalog import questions
+from app.modules.listening.key_rules import apply_quality_repairs
 
 BAND_VERSION = "listening-estimate-v1"
 BANDS = [
@@ -25,7 +27,63 @@ BANDS = [
 
 
 def norm(text):
-    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
+    value = unicodedata.normalize("NFKC", text).casefold()
+    value = value.translate(
+        str.maketrans(
+            {"’": "'", "‘": "'", "ʼ": "'", "–": "-", "−": "-", "—": "-", "‐": "-", "‑": "-"}
+        )
+    )
+    value = re.sub(r"(?<=\d),(?=\d{3}(?:\D|$))", "", value)
+    value = re.sub(r"([£$€])\s+(?=\d)", r"\1", value)
+    value = " ".join(value.split())
+    return value[:-1] if value.endswith(".") and not value.endswith("..") else value
+
+
+# These positions have an explicit time context in the task (not currency/decimal quantities).
+TIME_POSITIONS = {
+    "cambridge-05-test-04-q02",
+    "cambridge-06-test-01-q07",
+    "cambridge-06-test-02-q15",
+    "cambridge-07-test-01-q07",
+    "cambridge-07-test-02-q13",
+    "cambridge-07-test-03-q10",
+    "cambridge-08-test-01-q11",
+    "cambridge-08-test-04-q09",
+    "cambridge-10-test-03-q04",
+    "cambridge-11-test-02-q09",
+    "cambridge-12-test-06-q01",
+    "cambridge-18-test-04-q09",
+    "cambridge-19-test-03-q03",
+}
+MONTHS = (
+    "january february march april may june july august september october november december".split()
+)
+
+
+def comparable(value, question):
+    """Typed format equivalence only. No decimal-as-time or ambiguous numeric-date guessing."""
+    value = norm(value)
+    if question.get("question_id") in TIME_POSITIONS:
+        value = re.sub(r"(?<![\d.])((?:[01]?\d|2[0-3]))[.:]([0-5]\d)(?![\d.])", r"\1:\2", value)
+        value = re.sub(r"(?<=\d)\s*([ap])\.?m\.?$", r"\1m", value)
+    months = "|".join(MONTHS)
+    match = re.fullmatch(rf"(?:the )?(\d{{1,2}})(st|nd|rd|th)?(?: of)? ({months})", value)
+    reverse = re.fullmatch(rf"({months}) (\d{{1,2}})(st|nd|rd|th)?", value)
+    if match or reverse:
+        day, suffix, month = match.groups() if match else (reverse[2], reverse[3], reverse[1])
+        n = int(day)
+        expected = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+        from calendar import monthrange
+
+        if (not suffix or suffix == expected) and 1 <= n <= monthrange(
+            2000, MONTHS.index(month) + 1
+        )[1]:
+            return f"{n} {month}"
+    return value
+
+
+def matches(value, accepted, question):
+    return comparable(value, question) in {comparable(form, question) for form in accepted}
 
 
 def split_forms(text):
@@ -49,6 +107,11 @@ def split_forms(text):
 
 
 def forms(text, _nested=False):
+    # A shared suffix in official notation is not a standalone article alternative.
+    if re.search(r"\ba/one hundred\b", text):
+        return forms(text.replace("a/one hundred", "a hundred"), _nested) | forms(
+            text.replace("a/one hundred", "one hundred"), _nested
+        )
     if re.fullmatch(r"[A-K]", text.strip()):
         return {text.strip().casefold()}
     if re.fullmatch(r"[£$€+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?", text.strip()):
@@ -58,7 +121,7 @@ def forms(text, _nested=False):
     # Keep the literal spelling in accepted forms; lists such as Monday, Thursday
     # and comma-separated times remain ambiguous and require a typed rule.
     syntax = re.sub(r"(?<=\d),(?=\d{3}(?:\D|$))", "", text)
-    if not text or re.search(r"[,;+|\[\]{}]|\b(?:BOTH REQUIRED|OR)\b", syntax):
+    if not text or re.search(r"[,;+|\[\]{}]|\b(?:BOTH REQUIRED|OR)\b", syntax, re.I):
         raise ValueError("Composite official notation needs an explicit rule")
     result = set()
     for variant in split_forms(text):
@@ -94,8 +157,6 @@ def within_limit(value, q):
     tokens = value.strip().split()
     numeric = [t for t in tokens if re.fullmatch(r"[£$€+-]?[\d.,:/-]+(?:st|nd|rd|th)?", t, re.I)]
     words = len(tokens) - len(numeric)
-    if numeric and len(numeric) == len(tokens):
-        numeric = [value]  # Official phone/postcode spacing is one numeric value.
     if not c.get("allows_number") and numeric:
         return False
     if c.get("max_words") is not None and words > c["max_words"]:
@@ -106,25 +167,15 @@ def within_limit(value, q):
 
 
 def official_limit(value, question, accepted):
-    # Explicit written-number alternatives are numeric answers in the official key.
-    # Accept only enumerated forms; never infer spelling or number equivalents.
-    # A printed UK postcode is one answer unit even when its official form has
-    # an internal space. Require an exact key match; do not accept guessed codes.
-    if norm(value) in accepted and re.fullmatch(r"[a-z]{1,2}\d[a-z\d]? \d[a-z]{2}", norm(value)):
-        return within_limit(value.replace(" ", ""), question)
-    return within_limit(value, question) or (
-        norm(value) in accepted
-        and question["constraints"].get("allows_number")
-        and any(
-            re.fullmatch(r"[£$€+-]?[\d.,:/-]+", form) and within_limit(form, question)
-            for form in accepted
-        )
-    )
+    # Only an exact enumerated official form can override an inconsistent printed limit.
+    # Arbitrary over-limit submissions still fail; this does not invent alternatives.
+    return matches(value, accepted, question) or within_limit(value, question)
 
 
 def result_for(snapshot, answers):
     exam = snapshot["exam"]
-    key = snapshot["key"]
+    key = copy.deepcopy(snapshot["key"])
+    apply_quality_repairs(exam, key)
     mode = snapshot["mode"]
     practice = snapshot.get("grading_policy") == "practice-v2"
     qmap = questions(exam)
@@ -143,13 +194,32 @@ def result_for(snapshot, answers):
                     issues[qid] = str(error)
                     expected[qid] = " + ".join(group["expected_units"])
                 continue
+            submissions = []
+            seen_values = set()
             for qid in ids:
                 val = answers.get(qid, "")
-                matched = next((i for i, unit in enumerate(pool) if norm(val) in unit), None)
-                scores[qid] = matched is not None and within_limit(val, qmap[qid][2])
-                if scores[qid]:
-                    pool.pop(matched)
+                scores[qid] = False
                 expected[qid] = " + ".join(group["expected_units"]) + " (either order)"
+                normalized = norm(val)
+                if normalized and normalized not in seen_values:
+                    submissions.append((qid, normalized))
+                    seen_values.add(normalized)
+            matched = {}
+
+            def place(si, visited):
+                for ui, unit in enumerate(pool):
+                    if ui in visited or submissions[si][1] not in unit:
+                        continue
+                    visited.add(ui)
+                    if ui not in matched or place(matched[ui], visited):
+                        matched[ui] = si
+                        return True
+                return False
+
+            for si in range(len(submissions)):
+                place(si, set())
+            for si in matched.values():
+                scores[submissions[si][0]] = True
         for qid, (_, _, q) in qmap.items():
             if qid in scores or qid in issues:
                 continue
@@ -166,23 +236,23 @@ def result_for(snapshot, answers):
                         for c in rules[qid]["components"]
                     ]
                     # Enumerate word-boundary partitions, then consume unique required components.
-                    tokens = val.split()
+                    tokens = re.sub(r"\s*(?:,|;|\band\b|&)\s*", " ", val, flags=re.I).split()
                     ok = False
                     if len(components) == 2:
                         for i in range(1, len(tokens)):
                             left, right = norm(" ".join(tokens[:i])), norm(" ".join(tokens[i:]))
-                            if (left in components[0] and right in components[1]) or (
-                                left in components[1] and right in components[0]
+                            if (
+                                matches(left, components[0], q) and matches(right, components[1], q)
+                            ) or (
+                                matches(left, components[1], q) and matches(right, components[0], q)
                             ):
                                 ok = True
                     else:
                         raise ValueError("Composite rule requires further interpretation")
                 else:
                     accepted = forms(k["official_answer"])
-                    ok = norm(val) in accepted
-                scores[qid] = ok and (
-                    within_limit(val, q) if qid in rules else official_limit(val, q, accepted)
-                )
+                    ok = matches(val, accepted, q)
+                scores[qid] = ok and (True if qid in rules else official_limit(val, q, accepted))
             except ValueError as error:
                 issues[qid] = str(error)
     rows = []
