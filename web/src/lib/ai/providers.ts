@@ -23,8 +23,8 @@ export async function fallback<T>(primary: () => Promise<T>, secondary: () => Pr
 export async function listeningInference<T = unknown>(env: AIEnv, value: Record<string, unknown>, validate: (output: unknown) => T = (o => {modelJSON(o); return o as T;}), onSuccess?:(event:Telemetry)=>void) {
   return ai.generate({env, task: 'listening_review', messages: input(value).messages, validate, onSuccess});
 }
-export async function readingInference<T = unknown>(env: AIEnv, value: Record<string, unknown>, validate: (output: unknown) => T = (o => {modelJSON(o); return o as T;}), deadlineMs?:number) {
-  return ai.generate({env, task: 'smart_translate', messages: input(value).messages, validate, deadlineMs});
+export async function readingInference<T = unknown>(env: AIEnv, value: Record<string, unknown>, validate: (output: unknown) => T = (o => {modelJSON(o); return o as T;}), deadlineMs?:number, onTelemetry?:(event:Telemetry,attemptNumber:number)=>void) {
+  return ai.generate({env, task: 'smart_translate', messages: input(value).messages, validate, deadlineMs, onTelemetry});
 }
 export function modelJSON(output:unknown):unknown{
   if(!output||typeof output!=='object')throw new ProviderError(502);

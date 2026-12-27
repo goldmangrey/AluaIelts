@@ -1,5 +1,6 @@
 import {getCloudflareContext} from '@opennextjs/cloudflare';
 import {ai,ProviderError} from '@/lib/ai/orchestrator';
+import {scheduleFinOpsUsage} from '@/lib/ai/finops';
 import {candidates} from '@/lib/ai/tasks';
 import type {AIEnv} from '@/lib/ai/adapters/common';
 import {proxyAlua} from '@/lib/api/proxy';
@@ -43,7 +44,7 @@ export async function POST(request:Request){
   if(!own.ok)return await upstreamFailure(own);
   const attempt=await own.json() as Attempt;
   console.info("[ai-cache]",{task:"writing_assessment",category:"request"});
-  if(attempt.assessment){console.info("[ai-cache]",{task:"writing_assessment",category:"personal_cache_hit"});return Response.json(attempt,{headers});}
+  if(attempt.assessment){console.info("[ai-cache]",{task:"writing_assessment",category:"personal_cache_hit"});scheduleFinOpsUsage({logicalRequestId:requestId,providerAttemptId:`${requestId}:hit`,module:'writing',taskType:'writing_assessment',status:'cache_hit',cacheStatus:'personal_hit',attemptNumber:0});return Response.json(attempt,{headers});}
   if(attempt.status!=='submitted')return fail(409,'writing_not_submitted');
   phase='environment';
   const env=(await getCloudflareContext({async:true})).env as AIEnv&{WRITING_BRIDGE_SECRET?:string};
@@ -56,14 +57,14 @@ export async function POST(request:Request){
   if(context.cached){console.info("[ai-cache]",{task:"writing_assessment",category:"personal_cache_hit"});return Response.json(context.attempt,{headers});}lease=context.lease;failureProtocol=context.failure_protocol===1;recoveryProtocol=context.recovery_protocol===2;
   phase='inference';let metadata={provider:'',model:''};
   const messages=[{role:'system' as const,content:writingPrompt},{role:'user' as const,content:JSON.stringify({prompt:context.task.practice_prompt,essay_type:context.task.essay_type,task_requirements:context.task.task_requirements,essay:context.essay,evidence_candidates:evidenceCandidates(context.essay).map((anchor,i)=>({candidate_id:`s${i}`,quote:anchor.quote}))})}];
-  const generate=()=>ai.generate({env,task:'writing_assessment',deadlineMs:Math.max(0,deadline-Date.now()-24000),writingSchema,messages,validate:o=>{try{return validateModelReview(o,context.essay);}catch(error){const reason=error instanceof SyntaxError?'invalid_json':error instanceof Error&&['schema','criterion','candidate_id','evidence','issue_source','issue','text','overlap','improvement_evidence','improvement_consistency'].includes(error.message)?error.message:'invalid_structure';console.info('[writing-ai-contract]',{request_id:requestId,reason});throw error;}},onSuccess:e=>{metadata={provider:e.provider,model:e.model};},onAttempt:()=>{providerCalls++;}});
+  const generate=(isRetry=false)=>ai.generate({env,task:'writing_assessment',deadlineMs:Math.max(0,deadline-Date.now()-24000),writingSchema,messages,validate:o=>{try{return validateModelReview(o,context.essay);}catch(error){const reason=error instanceof SyntaxError?'invalid_json':error instanceof Error&&['schema','criterion','candidate_id','evidence','issue_source','issue','text','overlap','improvement_evidence','improvement_consistency'].includes(error.message)?error.message:'invalid_structure';console.info('[writing-ai-contract]',{request_id:requestId,reason});throw error;}},onSuccess:e=>{metadata={provider:e.provider,model:e.model};},onAttempt:()=>{providerCalls++;},onTelemetry:(event,attemptNumber)=>{if(!event.provider_called)return;const n=isRetry?attemptNumber+1:attemptNumber;scheduleFinOpsUsage({logicalRequestId:requestId,providerAttemptId:`${requestId}:${n}`,module:'writing',taskType:'writing_assessment',attemptNumber:n,isRetry,telemetry:event});}});
   let review;
-  try{review=await generate();}catch(error){
+  try{review=await generate(false);}catch(error){
    // Only one format repair, on the approved model, and only with a backend cost reservation.
    if(!recoveryProtocol||context.max_provider_calls!==2||!(error instanceof ProviderError)||!['invalid_output','invalid_model_json','invalid_json','empty_output','output_too_large','truncated_output'].includes(error.reason))throw error;
    if(!['invalid_output','invalid_model_json'].includes(error.reason))await new Promise(resolve=>setTimeout(resolve,2100));
    messages[0]={role:'system',content:writingPrompt+' Format repair: use valid candidate IDs, exact originals and occurrence indices, all four half-step bands 0–9, and every required schema field. Return complete JSON. Never invent scores or evidence.'};
-   review=await generate();
+   review=await generate(true);
   }
   phase='persistence';const saved=await bridge(authorization,id,'complete',{lease,review,...metadata,...(recoveryProtocol?{provider_calls:providerCalls}:{})},serverKey);if(!saved.ok){
    // A definite validation rejection can safely release this fenced lease. Unknown storage

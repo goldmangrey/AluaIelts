@@ -7,6 +7,7 @@ from app.modules.curriculum.router import router as curriculum_router
 from app.modules.daily_plan.router import router as daily_plan_router
 from app.modules.enrollment.router import router as enrollment_router
 from app.modules.exercises.router import router as exercises_router
+from app.modules.finops.router import router as finops_router
 from app.modules.grammar.router import router as grammar_router
 from app.modules.learning_events.router import router as learning_events_router
 from app.modules.learning_quality.router import router as learning_quality_router
@@ -29,6 +30,7 @@ from app.shared.schemas import HealthResponse
 api_router = APIRouter()
 api_router.include_router(ai_gateway_router)
 api_router.include_router(analytics_router)
+api_router.include_router(finops_router)
 api_router.include_router(practice_router)
 api_router.include_router(writing_router)
 api_router.include_router(registration_router)

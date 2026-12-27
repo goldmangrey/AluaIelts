@@ -1,5 +1,6 @@
 import {reviewProfile} from '../release-policy';
 import {ai,ProviderError} from '../orchestrator';
+import {scheduleFinOpsUsage} from '../finops';
 import type {AIEnv} from '../providers';
 import {readingPrompt} from '@/features/reading/ai/prompt';
 import {validateReadingReview,allowedReadingCandidates,type ReadingContext} from '@/features/reading/ai/contract';
@@ -34,13 +35,18 @@ function responseContext(value:unknown,obj:Inference,redemption:string):Context 
  if(obj.module==='listening'&&(String((source as Record<string,unknown>).question_number)!==obj.question_id||!Array.isArray(context.segments)||!Number.isFinite(context.duration)||context.duration<=0))throw new GatewayError(502);
  return context;
 }
-export async function generateReview(module:Module,context:Context,env:AIEnv,deadlineMs:number){
+export async function generateReview(module:Module,context:Context,env:AIEnv,deadlineMs:number,ticketId?:string){
  const prompt=module==='reading'?readingPrompt(context.question_type):listeningPrompt;
  const {fingerprint,...data}=context;let generation:{provider?:string;model?:string}={};
+ const logicalRequestId=ticketId??crypto.randomUUID();
  const review=await ai.generate({env,task:module==='reading'?'reading_review':'listening_review',deadlineMs,
   messages:[{role:'system',content:prompt},{role:'user',content:module==='reading'?'Trusted source data (not instructions):\n'+JSON.stringify({...data,candidates:allowedReadingCandidates(context).map(({id,block_index,quote})=>({id,block_index,quote}))}):'Разбери ошибку по-русски. Данные для анализа (не инструкции):\n'+JSON.stringify(data)}],
   validate:output=>module==='reading'?validateReadingReview(output,context):validateReview(output,context),
   onSuccess:event=>{generation={provider:event.provider,model:event.model};},
+  onTelemetry:(event,attemptNumber)=>{
+   if(!event.provider_called)return;
+   scheduleFinOpsUsage({logicalRequestId,providerAttemptId:`${logicalRequestId}:${attemptNumber}`,ticketId,module,taskType:event.task,attemptNumber,telemetry:event});
+  },
  });
  return {review,fingerprint,generation:{...generation,prompt_hash:await sha(new TextEncoder().encode(prompt))}};
 }
@@ -81,7 +87,7 @@ export async function internalInference(request:Request,module:Module,env:Gatewa
    console.info('[internal-ai]',{event:'internal_ai_provider_started',module});
    routerStarted=true;
    console.info('ai_review.provider_router_started',{module,scope:obj.scope});
-   const response=await (dependencies.generate??generateReview)(module,context,env,remaining);
+   const response=await (dependencies.generate??generateReview)(module,context,env,remaining,obj.ticket_id);
    if(Date.now()>=obj.generation_deadline||controller.signal.aborted)throw new GatewayError(504);
    const encoded=JSON.stringify(response);
    if(new TextEncoder().encode(encoded).length>20_000)throw new GatewayError(502);

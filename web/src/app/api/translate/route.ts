@@ -1,4 +1,5 @@
 import { readingInference, ProviderError, type AIEnv } from "@/lib/ai/providers";
+import { scheduleFinOpsUsage } from "@/lib/ai/finops";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { proxyAlua } from "@/lib/api/proxy";
 import { validInput, validateTranslation, canTranslateAttempt, parseTranslationOutput } from "@/features/reading/translate/context";
@@ -72,8 +73,9 @@ export async function POST(request: Request) {
     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['translate-v2','ru',text,input])));
     const key=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
     for(const [k,v]of reuse)if(v.until<Date.now())reuse.delete(k);
-    const cached=reuse.get(key);if(cached){console.info("[smart-translate]",{task:"smart_translate",category:"cache_hit"});return Response.json(cached.value,{headers});}
-    const existing=pending.get(key);if(existing){console.info("[smart-translate]",{task:"smart_translate",category:"inflight_hit"});return Response.json(await existing,{headers});}
+    const requestId = crypto.randomUUID();
+    const cached=reuse.get(key);if(cached){console.info("[smart-translate]",{task:"smart_translate",category:"cache_hit"});scheduleFinOpsUsage({logicalRequestId:requestId,providerAttemptId:`${requestId}:hit`,module:'reading',taskType:'smart_translate',status:'cache_hit',cacheStatus:'shared_hit',attemptNumber:0});return Response.json(cached.value,{headers});}
+    const existing=pending.get(key);if(existing){console.info("[smart-translate]",{task:"smart_translate",category:"inflight_hit"});scheduleFinOpsUsage({logicalRequestId:requestId,providerAttemptId:`${requestId}:sf`,module:'reading',taskType:'smart_translate',status:'cache_hit',cacheStatus:'single_flight_follower',attemptNumber:0});return Response.json(await existing,{headers});}
     if(entry.busy){console.warn("[smart-translate]",{task:"smart_translate",category:"busy",status:429});return Response.json({error:{code:'translate_busy'}},{status:429,headers:{...headers,'Retry-After':'1'}});}
     entry.busy=true;acquired=true;
     const generation=(async()=>{
@@ -95,7 +97,7 @@ export async function POST(request: Request) {
       const valid = validateTranslation(parsed, input);
       if (!valid) throw new ProviderError(502, true, 'invalid_translation');
       return valid;
-    },remaining());
+    },remaining(),(event,attemptNumber)=>{if(!event.provider_called)return;scheduleFinOpsUsage({logicalRequestId:requestId,providerAttemptId:`${requestId}:${attemptNumber}`,module:'reading',taskType:'smart_translate',attemptNumber,telemetry:event});});
     if(reuse.size>=1000)reuse.delete(reuse.keys().next().value!);
     reuse.set(key,{until:Date.now()+60_000,value:translation});return translation;
     })();pending.set(key,generation);

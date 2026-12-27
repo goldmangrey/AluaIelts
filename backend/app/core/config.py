@@ -217,6 +217,21 @@ class Settings(BaseSettings):
         default="Asia/Almaty", validation_alias="ANALYTICS_TIMEZONE"
     )
 
+    # AI FinOps foundation (Stage R2; default off; zero overhead when disabled).
+    ai_finops_enabled: bool = Field(default=False, validation_alias="AI_FINOPS_ENABLED")
+    ai_usage_tracking_enabled: bool = Field(
+        default=False, validation_alias="AI_USAGE_TRACKING_ENABLED"
+    )
+    ai_cost_tracking_enabled: bool = Field(
+        default=False, validation_alias="AI_COST_TRACKING_ENABLED"
+    )
+    ai_budget_enforcement_enabled: bool = Field(
+        default=False, validation_alias="AI_BUDGET_ENFORCEMENT_ENABLED"
+    )
+    ai_usd_to_kzt_rate: float = Field(
+        default=0.0, ge=0.0, validation_alias="AI_USD_TO_KZT_RATE"
+    )
+
     allowed_origins: Origins = Field(default_factory=list, validation_alias="ALLOWED_ORIGINS")
 
 

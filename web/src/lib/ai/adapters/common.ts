@@ -66,11 +66,45 @@ export async function requestJSON(url: string, init: RequestInit, fetcher: typeo
   }
   return boundedJSON(response, limit);
 }
-export function tokenUsage(data: unknown): {input_tokens?:number;output_tokens?:number} {
-  const usage = data as {prompt_tokens?:unknown;completion_tokens?:unknown} | null;
-  const valid = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
-  return {...(valid(usage?.prompt_tokens)?{input_tokens:usage.prompt_tokens}:{}),
-    ...(valid(usage?.completion_tokens)?{output_tokens:usage.completion_tokens}:{})};
+export interface ExtractedUsage {
+  input_tokens?: number;
+  cached_input_tokens?: number;
+  output_tokens?: number;
+  reasoning_tokens?: number;
+  total_tokens?: number;
+  provider_reported_cost_usd?: number;
+}
+export function tokenUsage(data: unknown): ExtractedUsage {
+  const usage = data as {
+    prompt_tokens?: unknown;
+    completion_tokens?: unknown;
+    total_tokens?: unknown;
+    prompt_tokens_details?: { cached_tokens?: unknown } | null;
+    completion_tokens_details?: { reasoning_tokens?: unknown } | null;
+    cost?: unknown;
+    // Gemini usageMetadata shape
+    promptTokenCount?: unknown;
+    candidatesTokenCount?: unknown;
+    cachedContentTokenCount?: unknown;
+    thoughtsTokenCount?: unknown;
+    totalTokenCount?: unknown;
+  } | null;
+  const validInt = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+  const validCost = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+  const input = validInt(usage?.prompt_tokens) ? usage!.prompt_tokens : validInt(usage?.promptTokenCount) ? usage!.promptTokenCount : undefined;
+  const output = validInt(usage?.completion_tokens) ? usage!.completion_tokens : validInt(usage?.candidatesTokenCount) ? usage!.candidatesTokenCount : undefined;
+  const cached = validInt(usage?.prompt_tokens_details?.cached_tokens) ? usage!.prompt_tokens_details!.cached_tokens : validInt(usage?.cachedContentTokenCount) ? usage!.cachedContentTokenCount : undefined;
+  const reasoning = validInt(usage?.completion_tokens_details?.reasoning_tokens) ? usage!.completion_tokens_details!.reasoning_tokens : validInt(usage?.thoughtsTokenCount) ? usage!.thoughtsTokenCount : undefined;
+  const total = validInt(usage?.total_tokens) ? usage!.total_tokens : validInt(usage?.totalTokenCount) ? usage!.totalTokenCount : undefined;
+  const cost = validCost(usage?.cost) ? usage!.cost : undefined;
+  return {
+    ...(input !== undefined ? { input_tokens: input } : {}),
+    ...(cached !== undefined ? { cached_input_tokens: cached } : {}),
+    ...(output !== undefined ? { output_tokens: output } : {}),
+    ...(reasoning !== undefined ? { reasoning_tokens: reasoning } : {}),
+    ...(total !== undefined ? { total_tokens: total } : {}),
+    ...(cost !== undefined ? { provider_reported_cost_usd: cost } : {}),
+  };
 }
 export function chatOutput(data: unknown) {
   const d = data as {choices?: {finish_reason?:string;message?: {content?: unknown}}[]; response?: unknown; usage?:unknown};

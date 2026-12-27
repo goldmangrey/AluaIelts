@@ -6,19 +6,19 @@ import {openrouterAdapter} from './adapters/openrouter';
 import {candidates, tasks, type Task} from './tasks';
 export {ProviderError} from './adapters/common';
 const adapters = {groq: groqAdapter, cloudflare: cloudflareAdapter, gemini: geminiAdapter, openrouter: openrouterAdapter};
-export interface Telemetry {provider_called?:boolean; input_tokens?:number;output_tokens?:number;fallback?:boolean;task: Task; provider: Provider; model: string; outcome: string; latency_ms: number; fallback_reason: string | null; http_status?:number; request_id?:string}
+export interface Telemetry {provider_called?:boolean; input_tokens?:number;cached_input_tokens?:number;output_tokens?:number;reasoning_tokens?:number;total_tokens?:number;provider_reported_cost_usd?:number;fallback?:boolean;task: Task; provider: Provider; model: string; outcome: string; latency_ms: number; fallback_reason: string | null; http_status?:number; request_id?:string}
 /** A factory allows isolated mocks; production uses exactly one per-isolate instance. */
 export function createAI(options: {adapters?: Partial<Record<Provider, Adapter>>; now?: () => number; log?: (event: Telemetry) => void} = {}) {
   const cooldown = new Map<string, {until:number;status:number;retryUntil?:number;requestId?:string}>(), now = options.now ?? (() => performance.now());
   const log = options.log ?? ((event: Telemetry) => console.info('[ai]', event));
-  return {async generate<T>({env, task, messages, validate, deadlineMs, onSuccess, onAttempt, writingSchema}: {env: AIEnv; task: Task; writingSchema?:Record<string,unknown>; deadlineMs?:number; onSuccess?:(event:Telemetry)=>void; onAttempt?:(provider:Provider)=>void; messages: AdapterInput['messages']; validate: (output: unknown) => T}): Promise<T> {
+  return {async generate<T>({env, task, messages, validate, deadlineMs, onSuccess, onAttempt, onTelemetry, writingSchema}: {env: AIEnv; task: Task; writingSchema?:Record<string,unknown>; deadlineMs?:number; onSuccess?:(event:Telemetry)=>void; onAttempt?:(provider:Provider)=>void; onTelemetry?:(event:Telemetry, attemptNumber:number)=>void; messages: AdapterInput['messages']; validate: (output: unknown) => T}): Promise<T> {
     if(writingSchema&&task!=='writing_assessment')throw new ProviderError(503,false,'invalid_task_input');
     const route = tasks[task];
     if (!route?.active || !messages.length || messages.length > 8 || messages.some(m => !['system','user','assistant'].includes(m.role) || typeof m.content !== 'string') ||
         new TextEncoder().encode(JSON.stringify(messages)).length > 96_000) throw new ProviderError(503, false, 'invalid_task_input');
     const until = now() + Math.min(route.deadline, Math.max(0,deadlineMs??route.deadline));
     for (const [key, expires] of cooldown) if (expires.until <= now()) cooldown.delete(key);
-    let invalid: ProviderError | undefined,abstained=false,timedOut=false;const rateLimits:ProviderError[]=[];
+    let invalid: ProviderError | undefined,abstained=false,timedOut=false,attemptNumber=0;const rateLimits:ProviderError[]=[];
     const eligible = candidates(task, env);
     for (const candidate of eligible) {
       const {provider, model} = candidate, key = `${provider}:${model}`, start = now();
@@ -26,6 +26,7 @@ export function createAI(options: {adapters?: Partial<Record<Provider, Adapter>>
       const remaining = until - start;
       if (remaining < 250) {timedOut=true;break;}
       let providerCalled=false; let usage:ReturnType<typeof tokenUsage>={};
+      attemptNumber++;
       try {
         const result = await timed(async signal => {
           const configured=provider==='cloudflare'?!!env.AI:!!env[provider==='groq'?'GROQ_API_KEY':provider==='gemini'?'GEMINI_API_KEY':'OPENROUTER_API_KEY']?.trim();
@@ -42,7 +43,7 @@ export function createAI(options: {adapters?: Partial<Record<Provider, Adapter>>
         }, Math.min(candidate.provider === 'cloudflare' && eligible.length === 2 ? (task === 'listening_review' ? 18_000 : remaining) : candidate.timeout, remaining));
         if (now() >= until) throw new ProviderError(504, true, 'deadline');
         const event:Telemetry={task, provider, model, provider_called:providerCalled, fallback:provider!=='groq', ...usage, outcome: 'success', latency_ms: Math.round(now() - start), fallback_reason: null};
-        log(event);onSuccess?.(event);
+        log(event);onTelemetry?.(event, attemptNumber);onSuccess?.(event);
         return result;
       } catch (error) {
         const e = error instanceof ProviderError ? error : new ProviderError(503, true, 'network_error');
@@ -50,7 +51,8 @@ export function createAI(options: {adapters?: Partial<Record<Provider, Adapter>>
         if(e.reason==='model_abstained')abstained=true;
         if (['invalid_output','invalid_model_json','invalid_translation','invalid_json','empty_output','output_too_large'].includes(e.reason)) invalid = e;
         if(e.status===429)rateLimits.push(e);
-        log({task, provider, model, provider_called:providerCalled, fallback:provider!=='groq', ...usage, outcome: 'failure', latency_ms: Math.round(now() - start), fallback_reason: e.reason,http_status:e.status,...(e.requestId?{request_id:e.requestId}:{})});
+        const failEvent:Telemetry={task, provider, model, provider_called:providerCalled, fallback:provider!=='groq', ...usage, outcome: 'failure', latency_ms: Math.round(now() - start), fallback_reason: e.reason,http_status:e.status,...(e.requestId?{request_id:e.requestId}:{})};
+        log(failEvent);onTelemetry?.(failEvent, attemptNumber);
         // Configuration/model errors also advance, never become user authentication errors.
         if (e.status === 429 || [408,500,502,503,504].includes(e.status) && !['invalid_output','invalid_model_json','invalid_translation','model_abstained','configuration_failure'].includes(e.reason)) {
           if (cooldown.size >= 64) cooldown.clear();
