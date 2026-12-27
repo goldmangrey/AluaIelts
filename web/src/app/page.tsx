@@ -11,7 +11,7 @@ const sections = [
   { name: "Listening", key: "listening", detail: "4 sections · 40 questions", label: "4 sections, 40 questions", width: 914, height: 960 },
   { name: "Reading", key: "reading", detail: "3 passages · 40 questions", label: "3 passages, 40 questions", width: 960, height: 952 },
   { name: "Writing", key: "writing", detail: "Task 2 · 40 min", label: "Task 2, 40 min", width: 960, height: 957 },
-  { name: "Speaking", key: "speaking", detail: "3 parts · Self-paced", label: "3 parts, self-paced", width: 737, height: 960 },
+  { name: "Speaking", key: "speaking", detail: "AI Speaking · Coming Soon", label: "AI Speaking, Coming Soon", width: 737, height: 960 },
 ];
 
 export default function Home() {

@@ -43,7 +43,19 @@ def exam(exam_id: str, identity: Identity, service: Service):
 
 @router.post("/attempts", status_code=201)
 def start(body: CreateAttempt, identity: Identity, service: Service):
-    return service.create(identity.uid, body)
+    created = service.create(identity.uid, body)
+    from app.modules.analytics.service import track_event_and_activity
+
+    attempt_id = str(created.get("id", "")) if isinstance(created, dict) else ""
+    track_event_and_activity(
+        "listening_test_started",
+        "listening_started_count",
+        learner_id=identity.uid,
+        module="listening",
+        properties={"exam_id": getattr(body, "exam_id", None), "attempt_id": attempt_id or None},
+        deduplication_key=f"listening_test_started:{attempt_id}" if attempt_id else None,
+    )
+    return created
 
 
 @router.get("/attempts/{attempt_id}")
@@ -58,7 +70,18 @@ def sync(attempt_id: UUID, body: Sync, identity: Identity, service: Service):
 
 @router.post("/attempts/{attempt_id}/submit")
 def submit(attempt_id: UUID, body: Submit, identity: Identity, service: Service):
-    return service.mutate(identity.uid, str(attempt_id), "submit", body)
+    submitted = service.mutate(identity.uid, str(attempt_id), "submit", body)
+    from app.modules.analytics.service import track_event_and_activity
+
+    track_event_and_activity(
+        "listening_test_completed",
+        "listening_completed_count",
+        learner_id=identity.uid,
+        module="listening",
+        properties={"attempt_id": str(attempt_id)},
+        deduplication_key=f"listening_test_completed:{attempt_id}",
+    )
+    return submitted
 
 
 @router.get("/attempts/{attempt_id}/result")

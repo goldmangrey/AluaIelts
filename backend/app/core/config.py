@@ -205,6 +205,18 @@ class Settings(BaseSettings):
         self.listening_ai_cache_root = self.listening_ai_cache_root or base + "/listening"
         return self
 
+    # Product analytics foundation (default off; zero overhead when disabled).
+    analytics_enabled: bool = Field(default=False, validation_alias="ANALYTICS_ENABLED")
+    analytics_attribution_enabled: bool = Field(
+        default=False, validation_alias="ANALYTICS_ATTRIBUTION_ENABLED"
+    )
+    analytics_client_events_enabled: bool = Field(
+        default=False, validation_alias="ANALYTICS_CLIENT_EVENTS_ENABLED"
+    )
+    analytics_timezone: str = Field(
+        default="Asia/Almaty", validation_alias="ANALYTICS_TIMEZONE"
+    )
+
     allowed_origins: Origins = Field(default_factory=list, validation_alias="ALLOWED_ORIGINS")
 
 

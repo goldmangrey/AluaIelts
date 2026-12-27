@@ -211,7 +211,18 @@ def create(data: Create, identity: Identity):
         )
         s.add(a)
         s.flush()
-        return serial(a)
+        result = serial(a)
+    from app.modules.analytics.service import track_event
+
+    track_event(
+        "writing_attempt_created",
+        source="server",
+        learner_id=identity.uid,
+        module="writing",
+        properties={"task_id": result["task_id"], "attempt_id": result["id"], "reused_draft": False},
+        deduplication_key=f"writing_attempt_created:{result['id']}",
+    )
+    return result
 
 
 @router.get("/attempts")
@@ -273,7 +284,18 @@ def submit(aid: UUID, data: Version, identity: Identity):
         a.status = "submitted"
         if a.completed_at is None:
             a.completed_at = datetime.now(UTC)
-        return serial(a)
+        result = serial(a)
+    from app.modules.analytics.service import track_event_and_activity
+
+    track_event_and_activity(
+        "writing_submitted",
+        "writing_submitted_count",
+        learner_id=identity.uid,
+        module="writing",
+        properties={"task_id": result["task_id"], "attempt_id": result["id"], "word_count": result["word_count"]},
+        deduplication_key=f"writing_submitted:{result['id']}",
+    )
+    return result
 
 
 @router.post("/attempts/{aid}/assessment/claim", dependencies=[Depends(verify_bridge)])
@@ -316,7 +338,7 @@ def claim(aid: UUID, identity: Identity):
         s.add(
             Run(lease=a.ai_lease, attempt_id=a.id, owner=a.owner, started_at=now, calls=RUN_CALLS)
         )
-        return {
+        payload = {
             "cached": False,
             "failure_protocol": 1,
             "recovery_protocol": 2,
@@ -327,6 +349,17 @@ def claim(aid: UUID, identity: Identity):
             "word_count": a.word_count,
             "version": a.version,
         }
+    from app.modules.analytics.service import track_event
+
+    track_event(
+        "writing_assessment_started",
+        source="server",
+        learner_id=identity.uid,
+        module="writing",
+        properties={"attempt_id": str(aid)},
+        deduplication_key=f"writing_assessment_started:{payload['lease']}",
+    )
+    return payload
 
 
 @router.post("/attempts/{aid}/assessment/complete", dependencies=[Depends(verify_bridge)])
@@ -371,7 +404,39 @@ def complete(aid: UUID, data: Completion, identity: Identity):
         if run is not None and data.provider_calls is not None:
             run.calls = max(1 if data.review is not None else 0, data.provider_calls)
         a.ai_lease = None
-        return serial(a)
+        succeeded = data.review is not None
+        band_score = a.assessment.get("estimated_band") if succeeded and isinstance(a.assessment, dict) else None
+        result = serial(a)
+    from app.modules.analytics.events import normalize_error_code
+    from app.modules.analytics.service import track_event, track_event_and_activity
+
+    if succeeded:
+        track_event_and_activity(
+            "writing_assessment_completed",
+            "writing_assessed_count",
+            learner_id=identity.uid,
+            module="writing",
+            properties={
+                "attempt_id": str(aid),
+                "provider": data.provider or None,
+                "model": data.model or None,
+                "band_score": band_score if isinstance(band_score, (int, float)) else None,
+            },
+            deduplication_key=f"writing_assessment_completed:{data.lease}",
+        )
+    else:
+        track_event(
+            "writing_assessment_failed",
+            source="server",
+            learner_id=identity.uid,
+            module="writing",
+            properties={
+                "attempt_id": str(aid),
+                "error_code": normalize_error_code(data.failure_kind),
+            },
+            deduplication_key=f"writing_assessment_failed:{data.lease}",
+        )
+    return result
 
 
 def limited(retry_at, now, code="writing_rate_limited"):

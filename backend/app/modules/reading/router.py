@@ -66,7 +66,19 @@ def exam(exam_id: str, identity: Identity, service: Service):
 
 @router.post("/attempts", status_code=201)
 def create_attempt(request: CreateAttempt, identity: Identity, service: Service):
-    return service.create(identity.uid, request)
+    created = service.create(identity.uid, request)
+    from app.modules.analytics.service import track_event_and_activity
+
+    attempt_id = str(created.get("id", "")) if isinstance(created, dict) else ""
+    track_event_and_activity(
+        "reading_test_started",
+        "reading_started_count",
+        learner_id=identity.uid,
+        module="reading",
+        properties={"exam_id": request.exam_id, "attempt_id": attempt_id or None},
+        deduplication_key=f"reading_test_started:{attempt_id}" if attempt_id else None,
+    )
+    return created
 
 
 @router.get("/attempts")
@@ -112,7 +124,18 @@ def check(attempt_id: UUID, request: CheckMutation, identity: Identity, service:
 
 @router.post("/attempts/{attempt_id}/submit")
 def submit(attempt_id: UUID, request: SubmitMutation, identity: Identity, service: Service):
-    return service.mutate(identity.uid, str(attempt_id), "submit", request)
+    submitted = service.mutate(identity.uid, str(attempt_id), "submit", request)
+    from app.modules.analytics.service import track_event_and_activity
+
+    track_event_and_activity(
+        "reading_test_completed",
+        "reading_completed_count",
+        learner_id=identity.uid,
+        module="reading",
+        properties={"attempt_id": str(attempt_id)},
+        deduplication_key=f"reading_test_completed:{attempt_id}",
+    )
+    return submitted
 
 
 @router.get("/attempts/{attempt_id}/result")

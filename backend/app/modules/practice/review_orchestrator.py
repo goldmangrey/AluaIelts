@@ -222,8 +222,28 @@ class ReviewOrchestrator:
     ) -> dict:
         # No shared access on personal hits, including while coordination is unavailable.
         context, personal = self.personal.load(request)
+        from app.modules.analytics.service import track_event, track_event_and_activity
+
+        track_event(
+            "ai_review_requested",
+            source="server",
+            learner_id=request.uid,
+            module=request.module,
+            properties={"attempt_id": request.attempt_id, "question_id": request.question},
+        )
         if personal is not None:
             _log.info("ai_review.personal_cache_hit", module=request.module)
+            track_event_and_activity(
+                "ai_review_completed",
+                "ai_review_completed_count",
+                learner_id=request.uid,
+                module=request.module,
+                properties={
+                    "attempt_id": request.attempt_id,
+                    "question_id": request.question,
+                    "cache_outcome": "personal_hit",
+                },
+            )
             return personal
         if (
             not isinstance(adapter, TrustedAdapter)
@@ -242,6 +262,20 @@ class ReviewOrchestrator:
                     allow_read_only_miss=allow_read_only_miss,
                 )
         except (SQLAlchemyError, ValueError, TimeoutError) as exc:
+            from app.modules.analytics.events import normalize_error_code
+
+            err_code = "timeout" if isinstance(exc, TimeoutError) else normalize_error_code(type(exc).__name__)
+            track_event(
+                "ai_review_failed",
+                source="server",
+                learner_id=request.uid,
+                module=request.module,
+                properties={
+                    "attempt_id": request.attempt_id,
+                    "question_id": request.question,
+                    "error_code": err_code,
+                },
+            )
             raise self.unavailable() from exc
 
     async def _shared(
@@ -391,5 +425,32 @@ class ReviewOrchestrator:
             else value.get("evidence", {}).get("available") is True
         )
         if not success:
+            from app.modules.analytics.service import track_event
+
+            track_event(
+                "ai_review_failed",
+                source="server",
+                learner_id=context.request.uid,
+                module=context.request.module,
+                properties={
+                    "attempt_id": context.request.attempt_id,
+                    "question_id": context.request.question,
+                    "error_code": "validation_failed",
+                },
+            )
             raise self.unavailable()
-        return self.personal.save(context, response, result.key.document["prompt_version"])
+        saved = self.personal.save(context, response, result.key.document["prompt_version"])
+        from app.modules.analytics.service import track_event_and_activity
+
+        track_event_and_activity(
+            "ai_review_completed",
+            "ai_review_completed_count",
+            learner_id=context.request.uid,
+            module=context.request.module,
+            properties={
+                "attempt_id": context.request.attempt_id,
+                "question_id": context.request.question,
+                "cache_outcome": "shared_hit" if cached else "generated",
+            },
+        )
+        return saved

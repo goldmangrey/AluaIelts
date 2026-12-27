@@ -6,6 +6,7 @@ import { safeReturnPath } from "./redirect";
 import { withTimeout } from "@/lib/timeout";
 import { ApiError } from "@/lib/api/client";
 import { loadLearner, type LearnerProfile } from "./api";
+import { isAttributionEnabled, resetAttributionOnAuthChange, syncAttribution } from "@/lib/analytics/client";
 
 interface Identity { uid: string; email: string | null }
 export interface Session {
@@ -29,6 +30,7 @@ function clear(status: Session["status"] = "signed_out", error?: unknown) {
   epoch++;
   job?.controller.abort();
   job = undefined;
+  resetAttributionOnAuthChange(status === "signed_out");
   publish({ status, user: null, profile: null, generation: epoch, error });
 }
 async function resolveUser(user: User, name?: string): Promise<void> {
@@ -43,14 +45,19 @@ async function resolveUser(user: User, name?: string): Promise<void> {
     try {
       const drafts=await import("@/features/reading/exam/draft-storage");
       controller.signal.throwIfAborted();
-      if(previous && previous!==user.uid)await drafts.clearDraftOwner(previous);
+      if(previous && previous!==user.uid){await drafts.clearDraftOwner(previous);resetAttributionOnAuthChange(true);}
       controller.signal.throwIfAborted();
       drafts.allowDraftOwner(user.uid);
       const profile = await loadLearner(name ?? user.displayName, user.uid, {
         signal: controller.signal,
         onRetry: () => { if (epoch === current) publish({ ...state, retrying: true }); },
       });
-      if (epoch === current) publish({ status: "ready", user: identity, profile, generation: current });
+      if (epoch === current) {
+        publish({ status: "ready", user: identity, profile, generation: current });
+        if (isAttributionEnabled()) {
+          void user.getIdToken().then((token) => syncAttribution(token, user.uid)).catch(() => {});
+        }
+      }
     } catch (error) {
       if (epoch === current) publish({ status: "error", user: error instanceof ApiError && error.status === 401 ? null : identity, profile: null, error, generation: current });
       throw error;

@@ -126,6 +126,17 @@ def provision(
                 )
             )
             session.flush()
+        from app.modules.analytics.service import track_event
+
+        track_event(
+            "user_registered",
+            source="server",
+            learner_id=profile.uid,
+            occurred_at=now,
+            properties={"verified_google": verified_google},
+            deduplication_key=f"user_registered:{profile.uid}",
+            database=database,
+        )
         return profile
     except SQLAlchemyError as error:
         # Transaction is rolled back, including the learner insert. Retrying is safe.
