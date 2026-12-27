@@ -27,10 +27,11 @@ let action = false;
 let job: { uid: string; promise: Promise<void>; controller: AbortController } | undefined;
 function publish(next: Session) { state = next; listeners.forEach((listener) => listener()); }
 function clear(status: Session["status"] = "signed_out", error?: unknown) {
+  const hadUser = Boolean(state.user?.uid);
   epoch++;
   job?.controller.abort();
   job = undefined;
-  resetAttributionOnAuthChange(status === "signed_out");
+  resetAttributionOnAuthChange(status === "signed_out" && hadUser);
   publish({ status, user: null, profile: null, generation: epoch, error });
 }
 async function resolveUser(user: User, name?: string): Promise<void> {
