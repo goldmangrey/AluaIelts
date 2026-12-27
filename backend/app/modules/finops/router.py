@@ -16,7 +16,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import get_settings
-from app.modules.finops.service import record_usage_attempt
+from app.modules.finops.service import record_usage_attempt_with_outcome
 from app.modules.writing.bridge import verify_bridge
 
 router = APIRouter(prefix="/internal/finops", tags=["internal-finops"])
@@ -59,14 +59,14 @@ async def ingest_usage(body: UsageTelemetryIn, response: Response) -> dict[str, 
     response.headers["Cache-Control"] = "private, no-store"
     settings = get_settings()
     if not settings.ai_finops_enabled or not settings.ai_usage_tracking_enabled:
-        return {"accepted": False, "reason": "disabled"}
+        return {"accepted": False, "outcome": "disabled", "reason": "disabled"}
 
-    accepted = await run_in_threadpool(
-        record_usage_attempt,
+    outcome = await run_in_threadpool(
+        record_usage_attempt_with_outcome,
         event_id=body.event_id,
         logical_request_id=body.logical_request_id,
         provider_attempt_id=body.provider_attempt_id,
-        learner_id=body.learner_id,
+        learner_id=None,  # Never trust caller-supplied learner_id; resolve from ticket_id server-side.
         ticket_id=body.ticket_id,
         module=body.module,
         task_type=body.task_type,
@@ -82,10 +82,18 @@ async def ingest_usage(body: UsageTelemetryIn, response: Response) -> dict[str, 
         audio_output_seconds=body.audio_output_seconds,
         provider_reported_cost_usd=body.provider_reported_cost_usd,
         latency_ms=body.latency_ms,
+        status=body.status,
         error_code=body.error_code,
         cache_status=body.cache_status,
         is_retry=body.is_retry,
         is_fallback=body.is_fallback,
         occurred_at=body.occurred_at,
+        trust_supplied_learner_id=False,
     )
-    return {"accepted": accepted}
+    if outcome == "persisted":
+        return {"accepted": True, "outcome": "persisted"}
+    if outcome == "duplicate":
+        return {"accepted": True, "outcome": "duplicate", "reason": "duplicate"}
+    if outcome == "disabled":
+        return {"accepted": False, "outcome": "disabled", "reason": "disabled"}
+    return {"accepted": False, "outcome": "rejected", "reason": outcome}

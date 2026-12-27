@@ -19,8 +19,11 @@ from app.core.config import get_settings
 from app.db.database import Database, get_database
 from app.modules.finops.cost import PricingSnapshot, compute_costs
 from app.modules.finops.models import AIBudgetLimitRow, AIModelPricingRow, AIUsageLedgerRow
+from app.modules.practice.ai_gateway.models import Ticket
 
 _log = logging.getLogger(__name__)
+
+UsageOutcome = str  # "persisted" | "duplicate" | "disabled" | "error"
 
 
 def _utc(value: datetime | None) -> datetime:
@@ -61,7 +64,19 @@ def resolve_pricing(
     )
 
 
-def record_usage_attempt(
+def _resolve_ticket_attribution(session, ticket_id: UUID | None) -> tuple[str | None, str | None]:
+    """Resolve trusted (learner_id, scope) from ai_inference_tickets server-side."""
+    if ticket_id is None:
+        return None, None
+    row = session.execute(
+        select(Ticket.owner, Ticket.scope).where(Ticket.id == ticket_id).limit(1)
+    ).first()
+    if row is None:
+        return None, None
+    return row[0], row[1]
+
+
+def record_usage_attempt_with_outcome(
     *,
     logical_request_id: str,
     provider_attempt_id: str,
@@ -90,15 +105,15 @@ def record_usage_attempt(
     occurred_at: datetime | None = None,
     event_id: UUID | None = None,
     database: Database | None = None,
-) -> bool:
+    trust_supplied_learner_id: bool = False,
+) -> UsageOutcome:
     """Record one provider attempt or cache event into ai_usage_ledger (idempotent).
 
-    Returns False without touching PostgreSQL when AI_FINOPS_ENABLED or
-    AI_USAGE_TRACKING_ENABLED is false.
+    Returns one of: "persisted", "duplicate", "disabled", "error".
     """
     settings = get_settings()
     if not settings.ai_finops_enabled or not settings.ai_usage_tracking_enabled:
-        return False
+        return "disabled"
 
     ts = _utc(occurred_at)
     now = datetime.now(UTC)
@@ -111,6 +126,17 @@ def record_usage_attempt(
     try:
         db = database or get_database()
         with db.session() as session:
+            ticket_owner, ticket_scope = _resolve_ticket_attribution(session, ticket_id)
+            if ticket_id is not None:
+                # For shared generations, do not attribute a single shared inference cost
+                # as a personal cost of subsequent cache recipients; owner is the initiating
+                # ticket holder only, and scope is respected via cache_status.
+                resolved_learner_id = ticket_owner if ticket_scope in {"personal", "shared"} else None
+            elif trust_supplied_learner_id:
+                resolved_learner_id = learner_id
+            else:
+                resolved_learner_id = None
+
             pricing = (
                 resolve_pricing(session, provider, model, ts)
                 if settings.ai_cost_tracking_enabled and status != "cache_hit"
@@ -135,7 +161,7 @@ def record_usage_attempt(
                     event_id=event_id or uuid4(),
                     logical_request_id=logical_request_id[:128],
                     provider_attempt_id=provider_attempt_id[:160],
-                    learner_id=learner_id,
+                    learner_id=resolved_learner_id,
                     ticket_id=ticket_id,
                     module=module[:32],
                     task_type=task_type[:64],
@@ -166,10 +192,15 @@ def record_usage_attempt(
                 .on_conflict_do_nothing()
                 .returning(AIUsageLedgerRow.id)
             )
-        return inserted_id is not None
+        return "persisted" if inserted_id is not None else "duplicate"
     except Exception:
         _log.warning("finops.record_usage_failed task=%s status=%s", task_type, status)
-        return False
+        return "error"
+
+
+def record_usage_attempt(**kwargs) -> bool:
+    """Backward-compatible wrapper returning True only when a new row was persisted."""
+    return record_usage_attempt_with_outcome(**kwargs) == "persisted"
 
 
 def check_budget_status(
