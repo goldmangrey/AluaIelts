@@ -232,6 +232,12 @@ class Settings(BaseSettings):
         default=0.0, ge=0.0, validation_alias="AI_USD_TO_KZT_RATE"
     )
 
+    # Admin Backend Foundation (Stage R3.1; default off; empty allowlist denies all).
+    admin_enabled: bool = Field(default=False, validation_alias="ADMIN_ENABLED")
+    admin_firebase_uids: str = Field(
+        default="", repr=False, validation_alias="ADMIN_FIREBASE_UIDS"
+    )
+
     allowed_origins: Origins = Field(default_factory=list, validation_alias="ALLOWED_ORIGINS")
 
 

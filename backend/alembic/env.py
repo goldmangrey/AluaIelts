@@ -5,6 +5,7 @@ from sqlalchemy import engine_from_config, pool
 from alembic import context
 from app.core.config import get_settings
 from app.db.models import Base
+from app.modules.admin import models as admin_models  # noqa: F401
 from app.modules.analytics import models as analytics_models  # noqa: F401
 from app.modules.finops import models as finops_models  # noqa: F401
 from app.modules.listening import models as listening_models  # noqa: F401

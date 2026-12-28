@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.core.config import Settings, get_settings
+from app.modules.admin.router import router as admin_router
 from app.modules.ai_progress.router import router as ai_progress_router
 from app.modules.analytics.router import router as analytics_router
 from app.modules.curriculum.router import router as curriculum_router
@@ -28,6 +29,7 @@ from app.modules.writing.router import router as writing_router
 from app.shared.schemas import HealthResponse
 
 api_router = APIRouter()
+api_router.include_router(admin_router)
 api_router.include_router(ai_gateway_router)
 api_router.include_router(analytics_router)
 api_router.include_router(finops_router)
