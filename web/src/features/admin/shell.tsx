@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useSession } from '@/features/auth/session';
+import { AccessGate, OwnerProfile } from './access';
 import styles from './admin.module.css';
 import {
   IconActivity,
@@ -11,7 +11,6 @@ import {
   IconDollar,
   IconHome,
   IconLayers,
-  IconLock,
   IconMenu,
   IconMic,
   IconMonitor,
@@ -63,12 +62,6 @@ const NAV_GROUPS = [
 const THEME_STORAGE_KEY = 'alua_console_theme';
 
 export function AdminShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
-  const session = useSession();
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpenPath, setMobileOpenPath] = useState<string | null>(null);
-  const mobileOpen = mobileOpenPath === pathname;
-  const setMobileOpen = (open: boolean) => setMobileOpenPath(open ? pathname : null);
   const [themePref, setThemePref] = useState<ThemePref>(() => {
     if (typeof window === 'undefined') return 'system';
     try {
@@ -101,6 +94,30 @@ export function AdminShell({ children }: { children: ReactNode }) {
     }
   };
 
+  return (
+    <div className={styles.root} data-theme={resolvedTheme}>
+      <AccessGate>
+        <OwnerShell themePref={themePref} resolvedTheme={resolvedTheme} selectTheme={selectTheme}>
+          {children}
+        </OwnerShell>
+      </AccessGate>
+    </div>
+  );
+}
+
+function OwnerShell({ children, themePref, resolvedTheme, selectTheme }: {
+  children: ReactNode;
+  themePref: ThemePref;
+  resolvedTheme: 'light' | 'dark';
+  selectTheme: (next: ThemePref) => void;
+}) {
+  const pathname = usePathname();
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpenPath, setMobileOpenPath] = useState<string | null>(null);
+  const mobileOpen = mobileOpenPath === pathname;
+  const setMobileOpen = (open: boolean) => setMobileOpenPath(open ? pathname : null);
+
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
@@ -113,7 +130,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     .join(' ');
 
   return (
-    <div className={styles.root} data-theme={resolvedTheme}>
+    <>
       {mobileOpen && (
         <div className={styles.drawerBackdrop} onClick={() => setMobileOpen(false)} aria-hidden="true" />
       )}
@@ -164,6 +181,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className={styles.sidebarFooter}>
+          <OwnerProfile compact={collapsed && !mobileOpen} />
           {!collapsed ? (
             <>
               <div className={styles.themeSwitch} role="group" aria-label="Тема оформления">
@@ -235,28 +253,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
 
         <main id="main" className={styles.content}>
-          {session.status === 'loading' ? (
-            <div className={styles.stateCard} aria-busy="true">
-              <div className={styles.skeleton} style={{ height: 20, width: 180 }} />
-              <div className={styles.skeleton} style={{ height: 14, width: 280 }} />
-              <div className={styles.skeleton} style={{ height: 32, width: 160, marginTop: 4 }} />
-            </div>
-          ) : session.status === 'signed_out' ? (
-            <div className={styles.stateCard}>
-              <IconLock width={26} height={26} style={{ color: 'var(--ac-accent)' }} />
-              <h1 className={styles.stateTitle}>Вход в Alua Console</h1>
-              <p className={styles.stateDesc}>
-                Панель доступна только владельцу проекта. Войдите через существующий аккаунт Alua Study.
-              </p>
-              <Link href="/login?returnTo=/admin" className={`${styles.btn} ${styles.btnPrimary}`}>
-                Войти через Firebase
-              </Link>
-            </div>
-          ) : (
-            children
-          )}
+          {children}
         </main>
       </div>
-    </div>
+    </>
   );
 }

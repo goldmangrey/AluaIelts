@@ -169,7 +169,7 @@ export function ErrorView({ error, onRetry }: { error: AdminApiError; onRetry: (
     isAuth = true;
     title = 'Список владельцев не настроен';
     desc = 'Переменная ADMIN_FIREBASE_UIDS пуста на сервере.';
-  } else if (error.status === 403 || error.code === 'admin_forbidden') {
+  } else if (error.code === 'admin_forbidden') {
     isAuth = true;
     title = 'Доступ ограничен';
     desc = 'Текущий аккаунт не входит в список владельцев Alua Console.';

@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useContext, useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from '@/features/auth/session';
 import { AdminApiError, fetchAdmin, type AdminQuery } from './api';
+import { AccessContext } from './access';
 import type { AdminPeriod } from './types';
 
 const VALID_PERIODS = new Set<AdminPeriod>(['today', 'yesterday', '7d', '30d', '90d', 'custom']);
@@ -39,6 +40,7 @@ export function usePeriodParams() {
 
 export function useAdminData<T>(path: string, extra?: Record<string, string | number | undefined>) {
   const session = useSession();
+  const { deny } = useContext(AccessContext);
   const { period, from, to, setPeriod } = usePeriodParams();
   const [state, setState] = useState<{
     key: string;
@@ -67,6 +69,10 @@ export function useAdminData<T>(path: string, extra?: Record<string, string | nu
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
+        if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+          deny(err);
+          return;
+        }
         setState({
           key: requestKey,
           data: null,
@@ -79,7 +85,7 @@ export function useAdminData<T>(path: string, extra?: Record<string, string | nu
       });
 
     return () => controller.abort();
-  }, [path, period, from, to, extraKey, requestKey, readyUid]);
+  }, [path, period, from, to, extraKey, requestKey, readyUid, deny]);
 
   const refresh = useCallback(() => setRefreshTick((n) => n + 1), []);
   const isCurrent = state.key === requestKey;
